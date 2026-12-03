@@ -47,6 +47,7 @@ class _MenuListasState extends State<MenuListas> {
   final TextEditingController _controladorCategoria = TextEditingController();
   final FocusNode _focoCampoItens = FocusNode();
   final Map<String, bool> _categoriasExpandidas = {};
+  final List<String> _ordemCategorias = [];
   final List<String> _historicoItens = [];
   final List<String> _historicoCategorias = ['GERAL', 'MERCEARIA', 'MISTURA'];
 
@@ -80,6 +81,15 @@ class _MenuListasState extends State<MenuListas> {
     }
   }
 
+  void _sincronizarOrdemCategorias(Iterable<String> atuais) {
+    _ordemCategorias.removeWhere((cat) => !atuais.contains(cat));
+    for (final cat in atuais) {
+      if (!_ordemCategorias.contains(cat)) {
+        _ordemCategorias.add(cat);
+      }
+    }
+  }
+
   void _enviarItem() {
     final nome = _formatarNomeItem(_controladorItens.text);
     if (nome.isEmpty) return;
@@ -94,6 +104,9 @@ class _MenuListasState extends State<MenuListas> {
       _registrarHistorico(_historicoItens, nome);
       _registrarHistorico(_historicoCategorias, categoria);
       _categoriasExpandidas[categoria] = true;
+      if (!_ordemCategorias.contains(categoria)) {
+        _ordemCategorias.add(categoria);
+      }
     });
 
     widget.aoAdicionarItem(
@@ -123,9 +136,13 @@ class _MenuListasState extends State<MenuListas> {
     if (novo.isEmpty || novo == atual) return;
 
     final expandida = _categoriasExpandidas.remove(atual) ?? true;
+    final idx = _ordemCategorias.indexOf(atual);
     setState(() {
       _categoriasExpandidas[novo] = expandida;
       _registrarHistorico(_historicoCategorias, novo);
+      if (idx != -1) {
+        _ordemCategorias[idx] = novo;
+      }
     });
     widget.aoRenomearCategoria(atual, novo);
   }
@@ -222,7 +239,8 @@ class _MenuListasState extends State<MenuListas> {
       agrupados.putIfAbsent(catNormalizada, () => []).add(item);
       _categoriasExpandidas.putIfAbsent(catNormalizada, () => true);
     }
-    final categorias = agrupados.keys.toList();
+    _sincronizarOrdemCategorias(agrupados.keys);
+    final categorias = List<String>.from(_ordemCategorias);
 
     return Column(
       children: [
@@ -377,15 +395,24 @@ class _MenuListasState extends State<MenuListas> {
                     style: TextStyle(color: cinzaTexto),
                   ),
                 )
-              : ListView.builder(
+              : ReorderableListView.builder(
                   padding: const EdgeInsets.all(16),
+                  buildDefaultDragHandles: false,
                   itemCount: categorias.length,
+                  onReorder: (oldIndex, newIndex) {
+                    setState(() {
+                      if (newIndex > oldIndex) newIndex -= 1;
+                      final movida = _ordemCategorias.removeAt(oldIndex);
+                      _ordemCategorias.insert(newIndex, movida);
+                    });
+                  },
                   itemBuilder: (context, index) {
                     final cat = categorias[index];
                     final listaCat = agrupados[cat]!;
                     final expandida = _categoriasExpandidas[cat] ?? true;
 
                     return DragTarget<Itens>(
+                      key: ValueKey('drag_cat_$cat'),
                       onWillAccept: (item) =>
                           item != null &&
                           item.categoria.trim().toUpperCase() != cat,
@@ -413,12 +440,25 @@ class _MenuListasState extends State<MenuListas> {
                               key: PageStorageKey('cat_$cat'),
                               initiallyExpanded: expandida,
                               onExpansionChanged: (aberta) {
-                                setState(() => _categoriasExpandidas[cat] = aberta);
+                                setState(
+                                  () => _categoriasExpandidas[cat] = aberta,
+                                );
                               },
                               iconColor: vermelho,
                               collapsedIconColor: cinzaTexto,
                               title: Row(
                                 children: [
+                                  ReorderableDragStartListener(
+                                    index: index,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: Icon(
+                                        Icons.drag_indicator,
+                                        size: 20,
+                                        color: cinzaTexto,
+                                      ),
+                                    ),
+                                  ),
                                   Expanded(
                                     child: Text(
                                       '$cat (${listaCat.length})',
