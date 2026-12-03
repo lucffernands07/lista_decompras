@@ -2,8 +2,8 @@ name: Publicar Flutter Web no GitHub Pages
 
 on:
   push:
-    branches:
-      - main
+    branches: ["main"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,35 +11,39 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
   build_and_deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar código do repositório
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Configurar Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
-          channel: 'stable'
+          channel: "stable"
 
-      - name: Instalar dependências
+      - name: Instalar dependencias
         run: flutter pub get
 
-      - name: Compilar para Web com base-href do Pages
-        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+      - name: Compilar Flutter Web
+        run: flutter build web --release --base-href "/lista_decompras/"
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Enviar artefato do build/web
+      - name: Enviar artefato do build
         uses: actions/upload-pages-artifact@v3
         with:
-          path: 'build/web'
+          path: "build/web"
 
       - name: Publicar no GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4
+        
