@@ -50,70 +50,72 @@ class _CardItemListaState extends State<CardItemLista> {
       ),
       child: Row(
         children: [
-          Icon(Icons.drag_indicator, size: 18, color: widget.corTextoSecundario),
-          const SizedBox(width: 6),
+          Icon(
+            Icons.drag_indicator,
+            size: 18,
+            color: widget.corTextoSecundario,
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: () => setState(() => _marcado = !_marcado),
-              child: Text(
-                widget.item.nome,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: _marcado ? corCinzaClaro : corNormal,
-                  decoration: _marcado
-                      ? TextDecoration.lineThrough
-                      : TextDecoration.none,
-                  decorationColor: corCinzaClaro,
-                  decorationThickness: 1.6,
-                ),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 112,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: widget.aoDiminuir,
-                    icon: const Icon(Icons.remove_circle_outline, size: 19),
-                    color: widget.corTextoSecundario,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    '${_formatarQtd(widget.item.quantidade)} ${widget.item.tipoQuantidade}',
-                    textAlign: TextAlign.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.item.nome,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: _marcado ? corCinzaClaro : corNormal,
+                      decoration: _marcado
+                          ? TextDecoration.lineThrough
+                          : TextDecoration.none,
+                      decorationColor: corCinzaClaro,
+                      decorationThickness: 1.6,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_formatarQtd(widget.item.quantidade)} ${widget.item.tipoQuantidade}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: widget.corDestaque,
                     ),
                   ),
-                ),
-                SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: widget.aoAumentar,
-                    icon: const Icon(Icons.add_circle_outline, size: 19),
-                    color: widget.corDestaque,
-                  ),
-                ),
-              ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 30,
+            height: 30,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: widget.aoDiminuir,
+              icon: const Icon(Icons.remove_circle_outline, size: 19),
+              color: widget.corTextoSecundario,
+            ),
+          ),
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 30,
+            height: 30,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: widget.aoAumentar,
+              icon: const Icon(Icons.add_circle_outline, size: 19),
+              color: widget.corDestaque,
             ),
           ),
           SizedBox(
