@@ -38,7 +38,7 @@ class ListaDeComprasApp extends StatelessWidget {
         ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: branco,
-          indicatorColor: vermelho.withValues(alpha: 0.12),
+          indicatorColor: vermelho.withOpacity(0.12),
           labelTextStyle: WidgetStateProperty.resolveWith((states) {
             final selected = states.contains(WidgetState.selected);
             return TextStyle(
