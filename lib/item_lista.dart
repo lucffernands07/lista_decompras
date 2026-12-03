@@ -69,14 +69,14 @@ class _CardItemListaState extends State<CardItemLista> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 20,
                       fontWeight: FontWeight.w600,
                       color: _marcado ? corCinzaClaro : corNormal,
                       decoration: _marcado
                           ? TextDecoration.lineThrough
                           : TextDecoration.none,
                       decorationColor: corCinzaClaro,
-                      decorationThickness: 1.6,
+                      decorationThickness: 1.8,
                     ),
                   ),
                 ),
@@ -91,7 +91,7 @@ class _CardItemListaState extends State<CardItemLista> {
                         padding: const EdgeInsets.all(2),
                         child: Icon(
                           Icons.remove_circle_outline,
-                          size: 18,
+                          size: 20,
                           color: widget.corTextoSecundario,
                         ),
                       ),
@@ -102,7 +102,7 @@ class _CardItemListaState extends State<CardItemLista> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: widget.corDestaque,
                       ),
@@ -115,7 +115,7 @@ class _CardItemListaState extends State<CardItemLista> {
                         padding: const EdgeInsets.all(2),
                         child: Icon(
                           Icons.add_circle_outline,
-                          size: 18,
+                          size: 20,
                           color: widget.corDestaque,
                         ),
                       ),
