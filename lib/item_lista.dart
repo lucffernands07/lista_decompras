@@ -40,7 +40,7 @@ class _CardItemListaState extends State<CardItemLista> {
   Widget build(BuildContext context) {
     final escuro = Theme.of(context).brightness == Brightness.dark;
     final corNormal = escuro ? Colors.white : Colors.black;
-    final corCinzaClaro = escuro ? Colors.grey.shade500 : Colors.grey.shade400;
+    final corCinzaClaro = escuro ? Colors.grey.shade400 : Colors.grey.shade300;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -68,7 +68,7 @@ class _CardItemListaState extends State<CardItemLista> {
                       ? TextDecoration.lineThrough
                       : TextDecoration.none,
                   decorationColor: corCinzaClaro,
-                  decorationThickness: 1.8,
+                  decorationThickness: 1.6,
                 ),
               ),
             ),
