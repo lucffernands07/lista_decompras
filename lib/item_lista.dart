@@ -50,15 +50,11 @@ class _CardItemListaState extends State<CardItemLista> {
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.drag_indicator,
-            size: 18,
-            color: widget.corTextoSecundario,
-          ),
+          Icon(Icons.drag_indicator, size: 18, color: widget.corTextoSecundario),
           const SizedBox(width: 6),
           Expanded(
             child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
+              behavior: HitTestBehavior.translucent,
               onTap: () => setState(() => _marcado = !_marcado),
               child: Text(
                 widget.item.nome,
