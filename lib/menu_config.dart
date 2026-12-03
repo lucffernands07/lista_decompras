@@ -163,57 +163,47 @@ class _MenuConfigState extends State<MenuConfig> {
   }) {
     final aberto = _topicosAbertos[chave] ?? false;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Theme.of(context).dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => setState(() => _topicosAbertos[chave] = !aberto),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              child: Row(
-                children: [
-                  Icon(icone, size: 22),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      tituloMaiusculo.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _topicosAbertos[chave] = !aberto),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 18),
+            child: Row(
+              children: [
+                Icon(icone, size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    tituloMaiusculo.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
                     ),
                   ),
-                  Icon(
-                    aberto ? Icons.expand_less : Icons.expand_more,
-                    size: 24,
-                  ),
-                ],
-              ),
+                ),
+                Icon(
+                  aberto ? Icons.expand_less : Icons.expand_more,
+                  size: 24,
+                ),
+              ],
             ),
           ),
-          if (aberto) ...[
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: filhos,
-              ),
+        ),
+        if (aberto)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: filhos,
             ),
-          ],
-        ],
-      ),
+          ),
+        const Divider(height: 1),
+      ],
     );
   }
 
@@ -232,7 +222,7 @@ class _MenuConfigState extends State<MenuConfig> {
             : 'UN');
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       children: [
         _construirTopico(
           chave: 'aparencia',
