@@ -38,9 +38,9 @@ class _CardItemListaState extends State<CardItemLista> {
 
   @override
   Widget build(BuildContext context) {
-    final corNormal = Theme.of(context).brightness == Brightness.dark
-        ? Colors.white
-        : Colors.black;
+    final escuro = Theme.of(context).brightness == Brightness.dark;
+    final corNormal = escuro ? Colors.white : Colors.black;
+    final corCinzaClaro = escuro ? Colors.grey.shade500 : Colors.grey.shade400;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -63,11 +63,12 @@ class _CardItemListaState extends State<CardItemLista> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: _marcado ? widget.corTextoSecundario : corNormal,
+                  color: _marcado ? corCinzaClaro : corNormal,
                   decoration: _marcado
-                      ? TextDecoration.underline
+                      ? TextDecoration.lineThrough
                       : TextDecoration.none,
-                  decorationColor: widget.corTextoSecundario,
+                  decorationColor: corCinzaClaro,
+                  decorationThickness: 1.8,
                 ),
               ),
             ),
