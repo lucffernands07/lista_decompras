@@ -12,7 +12,6 @@ class MenuConfig extends StatefulWidget {
   final ValueChanged<bool> aoMudarTema;
   final VoidCallback aoForcarSincronizacao;
   final ValueChanged> aoImportarJson;
-  final VoidCallback aoLogoff;
   final void Function(String categoriaAntiga, String categoriaNova)
       aoRenomearCategoria;
   final void Function(
@@ -21,6 +20,7 @@ class MenuConfig extends StatefulWidget {
     String novoTipoQuantidade,
   ) aoEditarItem;
   final ValueChanged<Itens> aoRemoverItem;
+  final VoidCallback aoLogoff;
 
   const MenuConfig({
     super.key,
@@ -80,16 +80,16 @@ class _MenuConfigState extends State<MenuConfig> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Cole o JSON separado por categoria:',
+                  'JSON com nome da lista, categorias, itens e quantidades:',
                   style: TextStyle(fontSize: 13),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: controladorJson,
-                  maxLines: 7,
+                  maxLines: 8,
                   decoration: InputDecoration(
                     hintText:
-                        '{"MISTURA":[{"nome":"ovo","quantidade":1,"tipo":"KG"}]}',
+                        '{"nomeLista":"Compras da Semana","categorias":{"MISTURA":[{"nome":"ovo","quantidade":1,"tipo":"KG"}]}}',
                     errorText: erroJson,
                     border: const OutlineInputBorder(),
                   ),
@@ -108,7 +108,7 @@ class _MenuConfigState extends State<MenuConfig> {
                   final decoded = jsonDecode(controladorJson.text.trim());
                   if (decoded is! Map<String, dynamic>) {
                     setDialogState(() {
-                      erroJson = 'O JSON precisa ser um objeto por categoria.';
+                      erroJson = 'O JSON precisa ser um objeto válido.';
                     });
                     return;
                   }
@@ -120,7 +120,7 @@ class _MenuConfigState extends State<MenuConfig> {
                   });
                 }
               },
-              child: const Text('Importar'),
+              child: const Text('Criar lista'),
             ),
           ],
         ),
