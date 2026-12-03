@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'dialogo_edit.dart';
 import 'itens.dart';
 
+typedef ImportarJsonCallback = void Function(Map<String, dynamic> dados);
+
 class MenuConfig extends StatefulWidget {
   final List<String> tiposQuantidade;
   final TextEditingController controladorNovoTipo;
@@ -11,7 +13,7 @@ class MenuConfig extends StatefulWidget {
   final bool temaEscuro;
   final ValueChanged<bool> aoMudarTema;
   final VoidCallback aoForcarSincronizacao;
-  final ValueChanged> aoImportarJson;
+  final ImportarJsonCallback aoImportarJson;
   final void Function(String categoriaAntiga, String categoriaNova)
       aoRenomearCategoria;
   final void Function(
