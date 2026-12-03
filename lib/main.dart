@@ -9,80 +9,174 @@ void main() {
   runApp(const ListaDeComprasApp());
 }
 
-class ListaDeComprasApp extends StatelessWidget {
+class ListaDeComprasApp extends StatefulWidget {
   const ListaDeComprasApp({super.key});
+
+  @override
+  State<ListaDeComprasApp> createState() => _ListaDeComprasAppState();
+}
+
+class _ListaDeComprasAppState extends State<ListaDeComprasApp> {
+  static const _chaveTema = 'lista_decompras_tema_escuro_v1';
+  bool _temaEscuro = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarTema();
+  }
+
+  Future<void> _carregarTema() async {
+    final prefs = await SharedPreferences.getInstance();
+    final salvo = prefs.getBool(_chaveTema);
+    if (salvo != null && mounted) {
+      setState(() => _temaEscuro = salvo);
+    }
+  }
+
+  Future<void> _alterarTema(bool escuro) async {
+    setState(() => _temaEscuro = escuro);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_chaveTema, escuro);
+  }
 
   @override
   Widget build(BuildContext context) {
     const branco = Color(0xFFFFFFFF);
+    const fundoEscuro = Color(0xFF121214);
+    const superficieEscura = Color(0xFF1E1E22);
     const cinzaClaro = Color(0xFFF4F4F5);
-    const cinzaBorda = Color(0xFFD4D4D8);
-    const cinzaTexto = Color(0xFF52525B);
+    const cinzaBordaClara = Color(0xFFD4D4D8);
+    const cinzaBordaEscura = Color(0xFF3F3F46);
+    const cinzaTextoClaro = Color(0xFF52525B);
+    const cinzaTextoEscuro = Color(0xFFA1A1AA);
     const vermelho = Color(0xFFDC2626);
+
+    final temaClaro = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: branco,
+      colorScheme: const ColorScheme.light(
+        primary: vermelho,
+        onPrimary: branco,
+        surface: branco,
+        onSurface: Color(0xFF18181B),
+        surfaceContainerHighest: cinzaClaro,
+        outlineVariant: cinzaBordaClara,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: branco,
+        foregroundColor: Color(0xFF18181B),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: cinzaBordaClara)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: branco,
+        indicatorColor: vermelho.withOpacity(0.12),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? vermelho : cinzaTextoClaro,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? vermelho : cinzaTextoClaro,
+          );
+        }),
+      ),
+    );
+
+    final temaEscuroData = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: fundoEscuro,
+      colorScheme: const ColorScheme.dark(
+        primary: vermelho,
+        onPrimary: branco,
+        surface: superficieEscura,
+        onSurface: Color(0xFFF4F4F5),
+        surfaceContainerHighest: superficieEscura,
+        outlineVariant: cinzaBordaEscura,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: superficieEscura,
+        foregroundColor: Color(0xFFF4F4F5),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: cinzaBordaEscura)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: superficieEscura,
+        indicatorColor: vermelho.withOpacity(0.22),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? vermelho : cinzaTextoEscuro,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? vermelho : cinzaTextoEscuro,
+          );
+        }),
+      ),
+    );
 
     return MaterialApp(
       title: 'Lista de Compras',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: branco,
-        colorScheme: const ColorScheme.light(
-          primary: vermelho,
-          onPrimary: branco,
-          surface: branco,
-          onSurface: Color(0xFF18181B),
-          surfaceContainerHighest: cinzaClaro,
-          outlineVariant: cinzaBorda,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: branco,
-          foregroundColor: Color(0xFF18181B),
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          shape: Border(bottom: BorderSide(color: cinzaBorda)),
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: branco,
-          indicatorColor: vermelho.withOpacity(0.12),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-            return TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: selected ? vermelho : cinzaTexto,
-            );
-          }),
-          iconTheme: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-            return IconThemeData(
-              color: selected ? vermelho : cinzaTexto,
-            );
-          }),
-        ),
+      theme: temaClaro,
+      darkTheme: temaEscuroData,
+      themeMode: _temaEscuro ? ThemeMode.dark : ThemeMode.light,
+      home: TelaPrincipal(
+        temaEscuro: _temaEscuro,
+        aoMudarTema: _alterarTema,
       ),
-      home: const TelaPrincipal(),
     );
   }
 }
 
 class TelaPrincipal extends StatefulWidget {
-  const TelaPrincipal({super.key});
+  final bool temaEscuro;
+  final ValueChanged<bool> aoMudarTema;
+
+  const TelaPrincipal({
+    super.key,
+    required this.temaEscuro,
+    required this.aoMudarTema,
+  });
 
   @override
   State<TelaPrincipal> createState() => _TelaPrincipalState();
 }
 
 class _TelaPrincipalState extends State<TelaPrincipal> {
-  static const _chaveLista = 'lista_decompras_itens_v2';
+  static const _chaveListas = 'lista_decompras_listas_v1';
+  static const _chaveListaAtiva = 'lista_decompras_lista_ativa_v1';
   static const _chaveTiposQtd = 'lista_decompras_tipos_qtd_v1';
   static const List<String> _tiposPadrao = ['UN', 'KG', 'L', 'GR', 'PCT', 'CX'];
 
   int _indiceAtual = 0;
   final TextEditingController _controladorNovoTipo = TextEditingController();
 
-  List<Itens> _itens = [];
+  Map<String, List<Itens>> _listas = {'Lista Principal': []};
+  String _listaAtiva = 'Lista Principal';
   List<String> _tiposQuantidade = List<String>.from(_tiposPadrao);
   String _tipoSelecionado = 'UN';
+
+  List<Itens> get _itens => _listas[_listaAtiva] ?? const [];
+
+  set _itens(List<Itens> novosItens) {
+    _listas[_listaAtiva] = novosItens;
+  }
 
   @override
   void initState() {
@@ -109,25 +203,41 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       });
     }
 
-    final bruto = prefs.getString(_chaveLista);
-    if (bruto != null && bruto.isNotEmpty) {
+    final ativaSalva = prefs.getString(_chaveListaAtiva);
+    final brutoListas = prefs.getString(_chaveListas);
+
+    if (brutoListas != null && brutoListas.isNotEmpty) {
       try {
-        final decoded = jsonDecode(bruto) as List<dynamic>;
-        setState(() {
-          _itens = decoded
-              .map((e) => Itens.fromMap(Map<String, dynamic>.from(e as Map)))
-              .toList();
+        final decoded = jsonDecode(brutoListas) as Map<String, dynamic>;
+        final carregadas = <String, List<Itens>>{};
+        decoded.forEach((nomeLista, itensRaw) {
+          if (itensRaw is List) {
+            carregadas[nomeLista] = itensRaw
+                .map((e) => Itens.fromMap(Map<String, dynamic>.from(e as Map)))
+                .toList();
+          }
         });
+        if (carregadas.isNotEmpty) {
+          setState(() {
+            _listas = carregadas;
+            _listaAtiva =
+                (ativaSalva != null && _listas.containsKey(ativaSalva))
+                    ? ativaSalva
+                    : _listas.keys.first;
+          });
+        }
       } catch (_) {}
     }
   }
 
-  Future<void> _salvarItens() async {
+  Future<void> _salvarListas() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _chaveLista,
-      jsonEncode(_itens.map((e) => e.toMap()).toList()),
-    );
+    final serializavel = <String, dynamic>{};
+    _listas.forEach((nome, lista) {
+      serializavel[nome] = lista.map((e) => e.toMap()).toList();
+    });
+    await prefs.setString(_chaveListas, jsonEncode(serializavel));
+    await prefs.setString(_chaveListaAtiva, _listaAtiva);
   }
 
   Future<void> _salvarTiposQuantidade() async {
@@ -140,35 +250,42 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     required String categoria,
     required String tipoQuantidade,
   }) {
-    final indiceExistente = _itens.indexWhere(
+    final catNormalizada = categoria.trim().toUpperCase().isEmpty
+        ? 'GERAL'
+        : categoria.trim().toUpperCase();
+    final atualLista = List<Itens>.from(_itens);
+    final indiceExistente = atualLista.indexWhere(
       (item) =>
           item.nome.toLowerCase() == nome.toLowerCase() &&
-          item.categoria.toLowerCase() == categoria.toLowerCase() &&
+          item.categoria.trim().toUpperCase() == catNormalizada &&
           item.tipoQuantidade == tipoQuantidade,
     );
 
     setState(() {
       if (indiceExistente != -1) {
-        final atual = _itens[indiceExistente];
-        _itens[indiceExistente] = atual.copyWith(quantidade: atual.quantidade + 1);
+        final atual = atualLista[indiceExistente];
+        atualLista[indiceExistente] =
+            atual.copyWith(quantidade: atual.quantidade + 1);
       } else {
-        _itens.insert(
+        atualLista.insert(
           0,
           Itens(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             nome: nome,
-            categoria: categoria,
+            categoria: catNormalizada,
             tipoQuantidade: tipoQuantidade,
             quantidade: 1,
           ),
         );
       }
+      _itens = atualLista;
     });
-    _salvarItens();
+    _salvarListas();
   }
 
   void _alterarQuantidade(Itens alvo, double delta) {
-    final indice = _itens.indexWhere((i) => i.id == alvo.id);
+    final atualLista = List<Itens>.from(_itens);
+    final indice = atualLista.indexWhere((i) => i.id == alvo.id);
     if (indice == -1) return;
 
     final passo = (alvo.tipoQuantidade == 'KG' || alvo.tipoQuantidade == 'L')
@@ -178,52 +295,77 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     if (novaQtd < 0) return;
 
     setState(() {
-      _itens[indice] = alvo.copyWith(quantidade: novaQtd);
+      atualLista[indice] = alvo.copyWith(quantidade: novaQtd);
+      _itens = atualLista;
     });
-    _salvarItens();
+    _salvarListas();
   }
 
   void _removerItem(Itens alvo) {
-    setState(() {
-      _itens.removeWhere((i) => i.id == alvo.id);
-    });
-    _salvarItens();
+    final atualLista = List<Itens>.from(_itens)
+      ..removeWhere((i) => i.id == alvo.id);
+    setState(() => _itens = atualLista);
+    _salvarListas();
   }
 
   void _renomearCategoria(String categoriaAntiga, String categoriaNova) {
+    final novaCat = categoriaNova.trim().toUpperCase();
+    if (novaCat.isEmpty) return;
+
+    final atualLista = List<Itens>.from(_itens);
+    final existeAntiga = atualLista.any(
+      (i) => i.categoria.trim().toUpperCase() == categoriaAntiga.toUpperCase(),
+    );
+
     setState(() {
-      _itens = _itens
-          .map(
-            (item) => item.categoria == categoriaAntiga
-                ? item.copyWith(categoria: categoriaNova)
-                : item,
-          )
-          .toList();
+      if (existeAntiga) {
+        _itens = atualLista
+            .map(
+              (item) => item.categoria.trim().toUpperCase() ==
+                      categoriaAntiga.toUpperCase()
+                  ? item.copyWith(categoria: novaCat)
+                  : item,
+            )
+            .toList();
+      }
     });
-    _salvarItens();
+    _salvarListas();
   }
 
   void _moverItemCategoria(Itens alvo, String novaCategoria) {
-    final indice = _itens.indexWhere((i) => i.id == alvo.id);
+    final catUpper = novaCategoria.trim().toUpperCase();
+    final atualLista = List<Itens>.from(_itens);
+    final indice = atualLista.indexWhere((i) => i.id == alvo.id);
     if (indice == -1) return;
 
     setState(() {
-      _itens[indice] = alvo.copyWith(categoria: novaCategoria);
+      atualLista[indice] = alvo.copyWith(categoria: catUpper);
+      _itens = atualLista;
     });
-    _salvarItens();
+    _salvarListas();
   }
 
   void _editarItem(Itens alvo, String novoNome, String novoTipoQuantidade) {
-    final indice = _itens.indexWhere((i) => i.id == alvo.id);
-    if (indice == -1) return;
-
+    final atualLista = List<Itens>.from(_itens);
+    final indice = atualLista.indexWhere((i) => i.id == alvo.id);
     setState(() {
-      _itens[indice] = alvo.copyWith(
-        nome: novoNome,
-        tipoQuantidade: novoTipoQuantidade,
-      );
+      if (indice != -1) {
+        atualLista[indice] = alvo.copyWith(
+          nome: novoNome,
+          tipoQuantidade: novoTipoQuantidade,
+        );
+      } else {
+        atualLista.insert(
+          0,
+          alvo.copyWith(
+            nome: novoNome,
+            tipoQuantidade: novoTipoQuantidade,
+          ),
+        );
+      }
+      _itens = atualLista;
     });
-    _salvarItens();
+    _salvarListas();
   }
 
   void _adicionarTipoQuantidade() {
@@ -243,60 +385,28 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final telas = [
-      MenuListas(
-        itens: _itens,
-        tiposQuantidade: _tiposQuantidade,
-        tipoSelecionado: _tipoSelecionado,
-        aoMudarTipo: (novoTipo) => setState(() => _tipoSelecionado = novoTipo),
-        aoAdicionarItem: _adicionarItem,
-        aoAlterarQuantidade: _alterarQuantidade,
-        aoRemoverItem: _removerItem,
-        aoRenomearCategoria: _renomearCategoria,
-        aoMoverItemCategoria: _moverItemCategoria,
-        aoEditarItem: _editarItem,
-      ),
-      const Center(child: Text('Calculadora — próxima etapa')),
-      MenuConfig(
-        tiposQuantidade: _tiposQuantidade,
-        controladorNovoTipo: _controladorNovoTipo,
-        aoAdicionarTipo: _adicionarTipoQuantidade,
-      ),
-    ];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Lista de Compras',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: telas[_indiceAtual],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _indiceAtual,
-        onDestinationSelected: (novoIndice) {
-          setState(() => _indiceAtual = novoIndice);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.checklist_outlined),
-            selectedIcon: Icon(Icons.checklist),
-            label: 'Lista',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calculate_outlined),
-            selectedIcon: Icon(Icons.calculate),
-            label: 'Calculadora',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Configurações',
-          ),
-        ],
-      ),
+  Future<void> _forcarSincronizacao() async {
+    await _salvarListas();
+    await _salvarTiposQuantidade();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Sincronização concluída.')),
     );
   }
-}
+
+  void _importarJsonNovaLista(Map<String, dynamic> dados) {
+    final nomeBruto = (dados['nomeLista'] ?? dados['nome'] ?? 'Nova Lista')
+        .toString()
+        .trim();
+    final nomeLista = nomeBruto.isEmpty ? 'Nova Lista' : nomeBruto;
+    final categoriasMap = dados['categorias'];
+
+    if (categoriasMap is! Map) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('JSON deve conter "nomeLista" e "categorias".'),
+        ),
+      );
+      return;
+    }
+    
