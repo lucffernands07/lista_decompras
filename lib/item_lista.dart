@@ -69,7 +69,7 @@ class _CardItemListaState extends State<CardItemLista> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: _marcado ? corCinzaClaro : corNormal,
                       decoration: _marcado
@@ -84,15 +84,16 @@ class _CardItemListaState extends State<CardItemLista> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: widget.aoDiminuir,
-                        icon: const Icon(Icons.remove_circle_outline, size: 18),
-                        color: widget.corTextoSecundario,
+                    InkWell(
+                      onTap: widget.aoDiminuir,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.remove_circle_outline,
+                          size: 18,
+                          color: widget.corTextoSecundario,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -101,21 +102,22 @@ class _CardItemListaState extends State<CardItemLista> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: widget.corDestaque,
                       ),
                     ),
                     const SizedBox(width: 6),
-                    SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: widget.aoAumentar,
-                        icon: const Icon(Icons.add_circle_outline, size: 18),
-                        color: widget.corDestaque,
+                    InkWell(
+                      onTap: widget.aoAumentar,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.add_circle_outline,
+                          size: 18,
+                          color: widget.corDestaque,
+                        ),
                       ),
                     ),
                   ],
