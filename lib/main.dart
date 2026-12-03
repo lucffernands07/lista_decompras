@@ -213,6 +213,19 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     _salvarItens();
   }
 
+  void _editarItem(Itens alvo, String novoNome, String novoTipoQuantidade) {
+    final indice = _itens.indexWhere((i) => i.id == alvo.id);
+    if (indice == -1) return;
+
+    setState(() {
+      _itens[indice] = alvo.copyWith(
+        nome: novoNome,
+        tipoQuantidade: novoTipoQuantidade,
+      );
+    });
+    _salvarItens();
+  }
+
   void _adicionarTipoQuantidade() {
     final novo = _controladorNovoTipo.text.trim().toUpperCase();
     if (novo.isEmpty) return;
@@ -243,6 +256,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         aoRemoverItem: _removerItem,
         aoRenomearCategoria: _renomearCategoria,
         aoMoverItemCategoria: _moverItemCategoria,
+        aoEditarItem: _editarItem,
       ),
       const Center(child: Text('Calculadora — próxima etapa')),
       MenuConfig(
