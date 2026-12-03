@@ -163,7 +163,7 @@ class _MenuListasState extends State<MenuListas> {
           ),
           Text(
             '${_formatarQuantidade(item.quantidade)} ${item.tipoQuantidade}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: vermelho,
