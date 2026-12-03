@@ -13,6 +13,9 @@ class MenuListas extends StatefulWidget {
   }) aoAdicionarItem;
   final void Function(Itens item, double delta) aoAlterarQuantidade;
   final ValueChanged<Itens> aoRemoverItem;
+  final void Function(String categoriaAntiga, String categoriaNova)
+      aoRenomearCategoria;
+  final void Function(Itens item, String novaCategoria) aoMoverItemCategoria;
 
   const MenuListas({
     super.key,
@@ -23,6 +26,8 @@ class MenuListas extends StatefulWidget {
     required this.aoAdicionarItem,
     required this.aoAlterarQuantidade,
     required this.aoRemoverItem,
+    required this.aoRenomearCategoria,
+    required this.aoMoverItemCategoria,
   });
 
   @override
@@ -74,11 +79,111 @@ class _MenuListasState extends State<MenuListas> {
     );
   }
 
+  Future<void> _abrirDialogoEditarCategoria(String categoriaAtual) async {
+    final controlador = TextEditingController(text: categoriaAtual);
+    final novoNome = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Editar categoria'),
+        content: TextField(
+          controller: controlador,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (val) => Navigator.of(context).pop(val.trim()),
+          decoration: const InputDecoration(
+            labelText: 'Nome da categoria',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controlador.text.trim()),
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    );
+    controlador.dispose();
+
+    if (novoNome != null && novoNome.isNotEmpty && novoNome != categoriaAtual) {
+      final expandidaAnterior = _categoriasExpandidas.remove(categoriaAtual) ?? true;
+      setState(() {
+        _categoriasExpandidas[novoNome] = expandidaAnterior;
+      });
+      widget.aoRenomearCategoria(categoriaAtual, novoNome);
+    }
+  }
+
   String _formatarQuantidade(double qtd) {
     if (qtd == qtd.roundToDouble()) {
       return qtd.toInt().toString();
     }
     return qtd.toStringAsFixed(1).replaceAll('.', ',');
+  }
+
+  Widget _construirCardItem(
+    Itens item,
+    Color branco,
+    Color cinzaClaro,
+    Color cinzaBorda,
+    Color cinzaTexto,
+    Color vermelho,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: cinzaClaro,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.drag_indicator,
+            size: 18,
+            color: cinzaTexto,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              item.nome,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: () => widget.aoAlterarQuantidade(item, -1),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.remove_circle_outline),
+            color: cinzaTexto,
+          ),
+          Text(
+            '${_formatarQuantidade(item.quantidade)} ${item.tipoQuantidade}',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: vermelho,
+            ),
+          ),
+          IconButton(
+            onPressed: () => widget.aoAlterarQuantidade(item, 1),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.add_circle_outline),
+            color: vermelho,
+          ),
+          IconButton(
+            onPressed: () => widget.aoRemoverItem(item),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.delete_outline),
+            color: cinzaTexto,
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -263,90 +368,107 @@ class _MenuListasState extends State<MenuListas> {
                     final listaCat = agrupados[categoria]!;
                     final expandida = _categoriasExpandidas[categoria] ?? true;
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: branco,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: cinzaBorda),
-                      ),
-                      child: Theme(
-                        data: Theme.of(context).copyWith(
-                          dividerColor: Colors.transparent,
-                        ),
-                        child: ExpansionTile(
-                          key: PageStorageKey('cat_$categoria'),
-                          initiallyExpanded: expandida,
-                          onExpansionChanged: (aberta) {
-                            setState(() => _categoriasExpandidas[categoria] = aberta);
-                          },
-                          iconColor: vermelho,
-                          collapsedIconColor: cinzaTexto,
-                          title: Text(
-                            '$categoria (${listaCat.length})',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
+                    return DragTarget<Itens>(
+                      onWillAccept: (item) =>
+                          item != null && item.categoria != categoria,
+                      onAccept: (item) {
+                        setState(() => _categoriasExpandidas[categoria] = true);
+                        widget.aoMoverItemCategoria(item, categoria);
+                      },
+                      builder: (context, candidateData, rejectedData) {
+                        final emHover = candidateData.isNotEmpty;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: emHover ? vermelho.withOpacity(0.06) : branco,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: emHover ? vermelho : cinzaBorda,
+                              width: emHover ? 1.5 : 1,
                             ),
                           ),
-                          children: listaCat.map((item) {
-                            return Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 0, 8, 10),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: cinzaClaro,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.nome,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
+                          child: Theme(
+                            data: Theme.of(context).copyWith(
+                              dividerColor: Colors.transparent,
+                            ),
+                            child: ExpansionTile(
+                              key: PageStorageKey('cat_$categoria'),
+                              initiallyExpanded: expandida,
+                              onExpansionChanged: (aberta) {
+                                setState(
+                                  () => _categoriasExpandidas[categoria] = aberta,
+                                );
+                              },
+                              iconColor: vermelho,
+                              collapsedIconColor: cinzaTexto,
+                              title: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '$categoria (${listaCat.length})',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () =>
+                                        _abrirDialogoEditarCategoria(categoria),
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'Editar categoria',
+                                    icon: const Icon(Icons.edit, size: 18),
+                                    color: cinzaTexto,
+                                  ),
+                                ],
+                              ),
+                              children: listaCat.map((item) {
+                                return Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 0, 8, 10),
+                                  child: LongPressDraggable<Itens>(
+                                    data: item,
+                                    feedback: Material(
+                                      elevation: 4,
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: SizedBox(
+                                        width: 280,
+                                        child: _construirCardItem(
+                                          item,
+                                          branco,
+                                          cinzaClaro,
+                                          cinzaBorda,
+                                          cinzaTexto,
+                                          vermelho,
                                         ),
                                       ),
                                     ),
-                                    IconButton(
-                                      onPressed: () =>
-                                          widget.aoAlterarQuantidade(item, -1),
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Icons.remove_circle_outline),
-                                      color: cinzaTexto,
-                                    ),
-                                    Text(
-                                      '${_formatarQuantidade(item.quantidade)} ${item.tipoQuantidade}',
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: vermelho,
+                                    childWhenDragging: Opacity(
+                                      opacity: 0.4,
+                                      child: _construirCardItem(
+                                        item,
+                                        branco,
+                                        cinzaClaro,
+                                        cinzaBorda,
+                                        cinzaTexto,
+                                        vermelho,
                                       ),
                                     ),
-                                    IconButton(
-                                      onPressed: () =>
-                                          widget.aoAlterarQuantidade(item, 1),
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Icons.add_circle_outline),
-                                      color: vermelho,
+                                    child: _construirCardItem(
+                                      item,
+                                      branco,
+                                      cinzaClaro,
+                                      cinzaBorda,
+                                      cinzaTexto,
+                                      vermelho,
                                     ),
-                                    IconButton(
-                                      onPressed: () => widget.aoRemoverItem(item),
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Icons.delete_outline),
-                                      color: cinzaTexto,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),
