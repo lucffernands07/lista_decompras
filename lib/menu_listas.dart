@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dialogo_edit.dart';
+import 'item_lista.dart';
 import 'itens.dart';
 
 class MenuListas extends StatefulWidget {
@@ -46,6 +47,8 @@ class _MenuListasState extends State<MenuListas> {
   final TextEditingController _controladorCategoria = TextEditingController();
   final FocusNode _focoCampoItens = FocusNode();
   final Map<String, bool> _categoriasExpandidas = {};
+  final List<String> _historicoItens = [];
+  final List<String> _historicoCategorias = ['GERAL', 'MERCEARIA', 'MISTURA'];
 
   @override
   void dispose() {
@@ -55,17 +58,44 @@ class _MenuListasState extends State<MenuListas> {
     super.dispose();
   }
 
+  String _formatarNomeItem(String bruto) {
+    final limpo = bruto.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (limpo.isEmpty) return '';
+    final palavras = limpo.split(' ');
+    if (palavras.length > 1) {
+      return palavras
+          .map((p) => p.isEmpty ? p : '${p[0].toUpperCase()}${p.substring(1)}')
+          .join(' ');
+    }
+    return limpo.toLowerCase();
+  }
+
+  void _registrarHistorico(List<String> lista, String valor) {
+    final limpo = valor.trim();
+    if (limpo.isEmpty) return;
+    lista.removeWhere((e) => e.toLowerCase() == limpo.toLowerCase());
+    lista.insert(0, limpo);
+    if (lista.length > 12) {
+      lista.removeRange(12, lista.length);
+    }
+  }
+
   void _enviarItem() {
-    final nome = _controladorItens.text.trim();
+    final nome = _formatarNomeItem(_controladorItens.text);
     if (nome.isEmpty) return;
 
-    final categoriaBruta = _controladorCategoria.text.trim();
-    final categoria = categoriaBruta.isEmpty ? 'Geral' : categoriaBruta;
+    final categoriaBruta = _controladorCategoria.text.trim().toUpperCase();
+    final categoria = categoriaBruta.isEmpty ? 'GERAL' : categoriaBruta;
     final tipo = widget.tiposQuantidade.contains(widget.tipoSelecionado)
         ? widget.tipoSelecionado
         : widget.tiposQuantidade.first;
 
-    _categoriasExpandidas.putIfAbsent(categoria, () => true);
+    setState(() {
+      _registrarHistorico(_historicoItens, nome);
+      _registrarHistorico(_historicoCategorias, categoria);
+      _categoriasExpandidas[categoria] = true;
+    });
+
     widget.aoAdicionarItem(
       nome: nome,
       categoria: categoria,
@@ -79,7 +109,7 @@ class _MenuListasState extends State<MenuListas> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Campo Itens focado — use o microfone do teclado para ditar.',
+          'Campo itens focado — use o microfone do teclado para ditar.',
         ),
         duration: Duration(seconds: 2),
       ),
@@ -87,10 +117,16 @@ class _MenuListasState extends State<MenuListas> {
   }
 
   Future<void> _editarCategoria(String atual) async {
-    final novo = await mostrarDialogoEditarCategoria(context, atual);
-    if (novo == null) return;
+    final novoBruto = await mostrarDialogoEditarCategoria(context, atual);
+    if (novoBruto == null) return;
+    final novo = novoBruto.trim().toUpperCase();
+    if (novo.isEmpty || novo == atual) return;
+
     final expandida = _categoriasExpandidas.remove(atual) ?? true;
-    setState(() => _categoriasExpandidas[novo] = expandida);
+    setState(() {
+      _categoriasExpandidas[novo] = expandida;
+      _registrarHistorico(_historicoCategorias, novo);
+    });
     widget.aoRenomearCategoria(atual, novo);
   }
 
@@ -101,74 +137,10 @@ class _MenuListasState extends State<MenuListas> {
       widget.tiposQuantidade,
     );
     if (res != null) {
-      widget.aoEditarItem(item, res.$1, res.$2);
+      final nomeFormatado = _formatarNomeItem(res.$1);
+      if (nomeFormatado.isEmpty) return;
+      widget.aoEditarItem(item, nomeFormatado, res.$2);
     }
-  }
-
-  String _formatarQtd(double qtd) {
-    return qtd == qtd.roundToDouble()
-        ? qtd.toInt().toString()
-        : qtd.toStringAsFixed(1).replaceAll('.', ',');
-  }
-
-  Widget _cardItem(
-    Itens item,
-    Color cinzaClaro,
-    Color cinzaTexto,
-    Color vermelho,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: cinzaClaro,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.drag_indicator, size: 18, color: cinzaTexto),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              item.nome,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-          ),
-          IconButton(
-            onPressed: () => widget.aoAlterarQuantidade(item, -1),
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.remove_circle_outline),
-            color: cinzaTexto,
-          ),
-          Text(
-            '${_formatarQtd(item.quantidade)} ${item.tipoQuantidade}',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: vermelho,
-            ),
-          ),
-          IconButton(
-            onPressed: () => widget.aoAlterarQuantidade(item, 1),
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.add_circle_outline),
-            color: vermelho,
-          ),
-          IconButton(
-            onPressed: () => _editarItem(item),
-            visualDensity: VisualDensity.compact,
-            tooltip: 'Editar item',
-            icon: const Icon(Icons.edit, size: 18),
-            color: cinzaTexto,
-          ),
-          IconButton(
-            onPressed: () => widget.aoRemoverItem(item),
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.delete_outline),
-            color: cinzaTexto,
-          ),
-        ],
-      ),
-    );
   }
 
   InputDecoration _decoracao(
@@ -202,6 +174,38 @@ class _MenuListasState extends State<MenuListas> {
     );
   }
 
+  Widget _barraHistorico(
+    List<String> opcoes,
+    ValueChanged<String> aoSelecionar,
+    Color cinzaClaro,
+    Color cinzaBorda,
+    Color cinzaTexto,
+  ) {
+    if (opcoes.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 32,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: opcoes.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (context, i) {
+          final texto = opcoes[i];
+          return ActionChip(
+            label: Text(
+              texto,
+              style: TextStyle(fontSize: 12, color: cinzaTexto),
+            ),
+            backgroundColor: cinzaClaro,
+            side: BorderSide(color: cinzaBorda),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onPressed: () => aoSelecionar(texto),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const branco = Color(0xFFFFFFFF);
@@ -212,8 +216,11 @@ class _MenuListasState extends State<MenuListas> {
 
     final Map<String, List<Itens>> agrupados = {};
     for (final item in widget.itens) {
-      agrupados.putIfAbsent(item.categoria, () => []).add(item);
-      _categoriasExpandidas.putIfAbsent(item.categoria, () => true);
+      final catNormalizada = item.categoria.trim().toUpperCase().isEmpty
+          ? 'GERAL'
+          : item.categoria.trim().toUpperCase();
+      agrupados.putIfAbsent(catNormalizada, () => []).add(item);
+      _categoriasExpandidas.putIfAbsent(catNormalizada, () => true);
     }
     final categorias = agrupados.keys.toList();
 
@@ -273,27 +280,45 @@ class _MenuListasState extends State<MenuListas> {
                   ),
                 ],
               ),
+              if (_historicoItens.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                _barraHistorico(
+                  _historicoItens,
+                  (val) {
+                    setState(() {
+                      _controladorItens.text = val;
+                      _controladorItens.selection = TextSelection.fromPosition(
+                        TextPosition(offset: val.length),
+                      );
+                    });
+                  },
+                  cinzaClaro,
+                  cinzaBorda,
+                  cinzaTexto,
+                ),
+              ],
               const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
-                    flex: 3,
                     child: TextField(
                       controller: _controladorCategoria,
+                      textCapitalization: TextCapitalization.characters,
                       decoration: _decoracao(
                         'Categoria',
                         cinzaClaro,
                         cinzaBorda,
                         vermelho,
-                        hint: 'Geral',
+                        hint: 'GERAL',
                         dense: true,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
+                  SizedBox(
+                    width: 104,
                     child: DropdownButtonFormField<String>(
+                      isExpanded: true,
                       value: widget.tiposQuantidade.contains(widget.tipoSelecionado)
                           ? widget.tipoSelecionado
                           : widget.tiposQuantidade.first,
@@ -310,6 +335,7 @@ class _MenuListasState extends State<MenuListas> {
                               value: t,
                               child: Text(
                                 t,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -322,6 +348,22 @@ class _MenuListasState extends State<MenuListas> {
                   ),
                 ],
               ),
+              const SizedBox(height: 6),
+              _barraHistorico(
+                _historicoCategorias,
+                (val) {
+                  final maiusculo = val.toUpperCase();
+                  setState(() {
+                    _controladorCategoria.text = maiusculo;
+                    _controladorCategoria.selection = TextSelection.fromPosition(
+                      TextPosition(offset: maiusculo.length),
+                    );
+                  });
+                },
+                cinzaClaro,
+                cinzaBorda,
+                cinzaTexto,
+              ),
             ],
           ),
         ),
@@ -330,7 +372,7 @@ class _MenuListasState extends State<MenuListas> {
           child: categorias.isEmpty
               ? const Center(
                   child: Text(
-                    'Nenhum item na lista.\nAdicione pelo campo Itens.',
+                    'Nenhum item na lista.\nAdicione pelo campo itens.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: cinzaTexto),
                   ),
@@ -344,7 +386,9 @@ class _MenuListasState extends State<MenuListas> {
                     final expandida = _categoriasExpandidas[cat] ?? true;
 
                     return DragTarget<Itens>(
-                      onWillAccept: (item) => item != null && item.categoria != cat,
+                      onWillAccept: (item) =>
+                          item != null &&
+                          item.categoria.trim().toUpperCase() != cat,
                       onAccept: (item) {
                         setState(() => _categoriasExpandidas[cat] = true);
                         widget.aoMoverItemCategoria(item, cat);
@@ -394,11 +438,17 @@ class _MenuListasState extends State<MenuListas> {
                                 ],
                               ),
                               children: listaCat.map((item) {
-                                final card = _cardItem(
-                                  item,
-                                  cinzaClaro,
-                                  cinzaTexto,
-                                  vermelho,
+                                final card = CardItemLista(
+                                  item: item,
+                                  corFundo: cinzaClaro,
+                                  corTextoSecundario: cinzaTexto,
+                                  corDestaque: vermelho,
+                                  aoDiminuir: () =>
+                                      widget.aoAlterarQuantidade(item, -1),
+                                  aoAumentar: () =>
+                                      widget.aoAlterarQuantidade(item, 1),
+                                  aoEditar: () => _editarItem(item),
+                                  aoRemover: () => widget.aoRemoverItem(item),
                                 );
                                 return Padding(
                                   padding:
