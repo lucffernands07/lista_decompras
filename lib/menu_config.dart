@@ -48,6 +48,12 @@ class _MenuConfigState extends State<MenuConfig> {
   final TextEditingController _controladorNovaCategoria = TextEditingController();
   final TextEditingController _controladorNovoItem = TextEditingController();
   final TextEditingController _controladorCatNovoItem = TextEditingController();
+  final Map<String, bool> _topicosAbertos = {
+    'aparencia': false,
+    'tipos': false,
+    'categorias': false,
+    'itens': false,
+  };
   String _tipoNovoItem = '';
 
   @override
@@ -74,7 +80,7 @@ class _MenuConfigState extends State<MenuConfig> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Enviar JSON'),
+          title: const Text('ENVIAR JSON'),
           content: SizedBox(
             width: double.maxFinite,
             child: Column(
@@ -82,7 +88,7 @@ class _MenuConfigState extends State<MenuConfig> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'JSON com nome da lista, categorias, itens e quantidades:',
+                  'JSON COM NOME DA LISTA, CATEGORIAS, ITENS E QUANTIDADES:',
                   style: TextStyle(fontSize: 13),
                 ),
                 const SizedBox(height: 8),
@@ -102,7 +108,7 @@ class _MenuConfigState extends State<MenuConfig> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancelar'),
+              child: const Text('CANCELAR'),
             ),
             FilledButton(
               onPressed: () {
@@ -122,7 +128,7 @@ class _MenuConfigState extends State<MenuConfig> {
                   });
                 }
               },
-              child: const Text('Criar lista'),
+              child: const Text('CRIAR LISTA'),
             ),
           ],
         ),
@@ -149,6 +155,68 @@ class _MenuConfigState extends State<MenuConfig> {
     }
   }
 
+  Widget _construirTopico({
+    required String chave,
+    required IconData icone,
+    required String tituloMaiusculo,
+    required List<Widget> filhos,
+  }) {
+    final aberto = _topicosAbertos[chave] ?? false;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Theme.of(context).dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _topicosAbertos[chave] = !aberto),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+              child: Row(
+                children: [
+                  Icon(icone, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      tituloMaiusculo.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    aberto ? Icons.expand_less : Icons.expand_more,
+                    size: 24,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (aberto) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: filhos,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final categorias = <String>{};
@@ -166,215 +234,230 @@ class _MenuConfigState extends State<MenuConfig> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'Aparência e conta',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        SwitchListTile(
-          title: const Text('Tema escuro'),
-          subtitle: Text(widget.temaEscuro ? 'Ativado' : 'Tema claro ativo'),
-          value: widget.temaEscuro,
-          onChanged: widget.aoMudarTema,
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: widget.aoForcarSincronizacao,
-                icon: const Icon(Icons.sync),
-                label: const Text('Forçar sincronização'),
+        _construirTopico(
+          chave: 'aparencia',
+          icone: Icons.contrast,
+          tituloMaiusculo: 'APARÊNCIA E CONTA',
+          filhos: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('TEMA ESCURO'),
+              subtitle: Text(
+                widget.temaEscuro ? 'ATIVADO' : 'TEMA CLARO ATIVO',
               ),
+              value: widget.temaEscuro,
+              onChanged: widget.aoMudarTema,
             ),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              onPressed: _abrirDialogoJson,
-              icon: const Icon(Icons.data_object),
-              label: const Text('Enviar JSON'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: widget.aoLogoff,
-          icon: const Icon(Icons.logout),
-          label: const Text('Logoff'),
-        ),
-        const Divider(height: 28),
-        const Text(
-          'Tipos de quantidade',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: widget.controladorNovoTipo,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Novo tipo (ex: CX, PCT)',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: widget.aoAdicionarTipo,
-              child: const Text('Adicionar'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: widget.tiposQuantidade
-              .map((t) => Chip(label: Text(t)))
-              .toList(),
-        ),
-        const Divider(height: 28),
-        const Text(
-          'Editar categorias',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controladorNovaCategoria,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Nova categoria',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: () {
-                final cat = _controladorNovaCategoria.text.trim().toUpperCase();
-                if (cat.isEmpty) return;
-                widget.aoRenomearCategoria(cat, cat);
-                _controladorNovaCategoria.clear();
-              },
-              child: const Text('Salvar'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ...listaCategorias.map(
-          (cat) => ListTile(
-            dense: true,
-            title: Text(cat),
-            trailing: IconButton(
-              icon: const Icon(Icons.edit, size: 18),
-              onPressed: () => _renomearCat(cat),
-            ),
-          ),
-        ),
-        const Divider(height: 28),
-        const Text(
-          'Editar itens',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controladorNovoItem,
-                decoration: const InputDecoration(
-                  labelText: 'Nome do item',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 96,
-              child: DropdownButtonFormField<String>(
-                value: tipoValido,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-                items: widget.tiposQuantidade
-                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setState(() => _tipoNovoItem = v);
-                },
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controladorCatNovoItem,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Categoria do item',
-                  hintText: 'GERAL',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: () {
-                final nome = _controladorNovoItem.text.trim();
-                if (nome.isEmpty) return;
-                final cat = _controladorCatNovoItem.text.trim().toUpperCase();
-                widget.aoEditarItem(
-                  Itens(
-                    id: DateTime.now().microsecondsSinceEpoch.toString(),
-                    nome: nome,
-                    categoria: cat.isEmpty ? 'GERAL' : cat,
-                    tipoQuantidade: tipoValido,
-                    quantidade: 1,
-                  ),
-                  nome,
-                  tipoValido,
-                );
-                _controladorNovoItem.clear();
-                _controladorCatNovoItem.clear();
-              },
-              child: const Text('Adicionar'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ...widget.itens.map(
-          (item) => ListTile(
-            dense: true,
-            title: Text(item.nome),
-            subtitle: Text(
-              '${item.categoria.toUpperCase()} • ${item.quantidade} ${item.tipoQuantidade}',
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+            const SizedBox(height: 8),
+            Row(
               children: [
-                IconButton(
-                  icon: const Icon(Icons.edit, size: 18),
-                  onPressed: () => _editarItemDialogo(item),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: widget.aoForcarSincronizacao,
+                    icon: const Icon(Icons.sync),
+                    label: const Text('FORÇAR SINCRONIZAÇÃO'),
+                  ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  onPressed: () => widget.aoRemoverItem(item),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _abrirDialogoJson,
+                  icon: const Icon(Icons.data_object),
+                  label: const Text('ENVIAR JSON'),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: widget.aoLogoff,
+              icon: const Icon(Icons.logout),
+              label: const Text('LOGOFF'),
+            ),
+          ],
+        ),
+        _construirTopico(
+          chave: 'tipos',
+          icone: Icons.straighten,
+          tituloMaiusculo: 'TIPOS DE QUANTIDADE',
+          filhos: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: widget.controladorNovoTipo,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'NOVO TIPO (EX: CX, PCT)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: widget.aoAdicionarTipo,
+                  child: const Text('ADICIONAR'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: widget.tiposQuantidade
+                  .map((t) => Chip(label: Text(t.toUpperCase())))
+                  .toList(),
+            ),
+          ],
+        ),
+        _construirTopico(
+          chave: 'categorias',
+          icone: Icons.category_outlined,
+          tituloMaiusculo: 'EDITAR CATEGORIAS',
+          filhos: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controladorNovaCategoria,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'NOVA CATEGORIA',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () {
+                    final cat = _controladorNovaCategoria.text.trim().toUpperCase();
+                    if (cat.isEmpty) return;
+                    widget.aoRenomearCategoria(cat, cat);
+                    _controladorNovaCategoria.clear();
+                  },
+                  child: const Text('SALVAR'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ...listaCategorias.map(
+              (cat) => ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(cat.toUpperCase()),
+                trailing: IconButton(
+                  icon: const Icon(Icons.edit, size: 18),
+                  onPressed: () => _renomearCat(cat),
+                ),
+              ),
+            ),
+          ],
+        ),
+        _construirTopico(
+          chave: 'itens',
+          icone: Icons.edit_note,
+          tituloMaiusculo: 'EDITAR ITENS',
+          filhos: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controladorNovoItem,
+                    decoration: const InputDecoration(
+                      labelText: 'NOME DO ITEM',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 96,
+                  child: DropdownButtonFormField<String>(
+                    value: tipoValido,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: widget.tiposQuantidade
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(t.toUpperCase()),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _tipoNovoItem = v);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controladorCatNovoItem,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'CATEGORIA DO ITEM',
+                      hintText: 'GERAL',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () {
+                    final nome = _controladorNovoItem.text.trim();
+                    if (nome.isEmpty) return;
+                    final cat = _controladorCatNovoItem.text.trim().toUpperCase();
+                    widget.aoEditarItem(
+                      Itens(
+                        id: DateTime.now().microsecondsSinceEpoch.toString(),
+                        nome: nome,
+                        categoria: cat.isEmpty ? 'GERAL' : cat,
+                        tipoQuantidade: tipoValido,
+                        quantidade: 1,
+                      ),
+                      nome,
+                      tipoValido,
+                    );
+                    _controladorNovoItem.clear();
+                    _controladorCatNovoItem.clear();
+                  },
+                  child: const Text('ADICIONAR'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ...widget.itens.map(
+              (item) => ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(item.nome.toUpperCase()),
+                subtitle: Text(
+                  '${item.categoria.toUpperCase()} • ${item.quantidade} ${item.tipoQuantidade.toUpperCase()}',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit, size: 18),
+                      onPressed: () => _editarItemDialogo(item),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      onPressed: () => widget.aoRemoverItem(item),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
