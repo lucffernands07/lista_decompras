@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'Itens.dart';
+import 'itens.dart';
 
 class MenuListas extends StatefulWidget {
   final List<Itens> itens;
@@ -129,4 +129,229 @@ class _MenuListasState extends State<MenuListas> {
                           borderRadius: BorderRadius.circular(10),
                           borderSide: const BorderSide(color: cinzaBorda),
                         ),
-                        
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: vermelho, width: 1.5),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    onPressed: _focarMicrofone,
+                    tooltip: 'Adicionar por microfone',
+                    style: IconButton.styleFrom(
+                      side: const BorderSide(color: cinzaBorda),
+                      backgroundColor: cinzaClaro,
+                      foregroundColor: vermelho,
+                      minimumSize: const Size(48, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.mic),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: _enviarItem,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: vermelho,
+                      foregroundColor: branco,
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Icon(Icons.add),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextField(
+                      controller: _controladorCategoria,
+                      decoration: InputDecoration(
+                        labelText: 'Categoria',
+                        hintText: 'Geral',
+                        isDense: true,
+                        filled: true,
+                        fillColor: cinzaClaro,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: cinzaBorda),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: cinzaBorda),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: vermelho, width: 1.5),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<String>(
+                      value: widget.tiposQuantidade.contains(widget.tipoSelecionado)
+                          ? widget.tipoSelecionado
+                          : widget.tiposQuantidade.first,
+                      decoration: InputDecoration(
+                        labelText: 'Tipo',
+                        isDense: true,
+                        filled: true,
+                        fillColor: cinzaClaro,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: cinzaBorda),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: cinzaBorda),
+                        ),
+                      ),
+                      items: widget.tiposQuantidade
+                          .map(
+                            (tipo) => DropdownMenuItem(
+                              value: tipo,
+                              child: Text(
+                                tipo,
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (valor) {
+                        if (valor != null) widget.aoMudarTipo(valor);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1, color: cinzaBorda),
+        Expanded(
+          child: categorias.isEmpty
+              ? const Center(
+                  child: Text(
+                    'Nenhum item na lista.\nAdicione pelo campo Itens.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: cinzaTexto),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: categorias.length,
+                  itemBuilder: (context, index) {
+                    final categoria = categorias[index];
+                    final listaCat = agrupados[categoria]!;
+                    final expandida = _categoriasExpandidas[categoria] ?? true;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: branco,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: cinzaBorda),
+                      ),
+                      child: Theme(
+                        data: Theme.of(context).copyWith(
+                          dividerColor: Colors.transparent,
+                        ),
+                        child: ExpansionTile(
+                          key: PageStorageKey('cat_$categoria'),
+                          initiallyExpanded: expandida,
+                          onExpansionChanged: (aberta) {
+                            setState(() => _categoriasExpandidas[categoria] = aberta);
+                          },
+                          iconColor: vermelho,
+                          collapsedIconColor: cinzaTexto,
+                          title: Text(
+                            '$categoria (${listaCat.length})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                          children: listaCat.map((item) {
+                            return Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 0, 8, 10),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cinzaClaro,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item.nome,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: () =>
+                                          widget.aoAlterarQuantidade(item, -1),
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.remove_circle_outline),
+                                      color: cinzaTexto,
+                                    ),
+                                    Text(
+                                      '${_formatarQuantidade(item.quantidade)} ${item.tipoQuantidade}',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: vermelho,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: () =>
+                                          widget.aoAlterarQuantidade(item, 1),
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.add_circle_outline),
+                                      color: vermelho,
+                                    ),
+                                    IconButton(
+                                      onPressed: () => widget.aoRemoverItem(item),
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.delete_outline),
+                                      color: cinzaTexto,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
