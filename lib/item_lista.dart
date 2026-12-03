@@ -57,14 +57,14 @@ class _CardItemListaState extends State<CardItemLista> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: () => setState(() => _marcado = !_marcado),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => setState(() => _marcado = !_marcado),
+                  child: Text(
                     widget.item.nome,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -79,43 +79,48 @@ class _CardItemListaState extends State<CardItemLista> {
                       decorationThickness: 1.6,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${_formatarQtd(widget.item.quantidade)} ${widget.item.tipoQuantidade}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: widget.corDestaque,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: widget.aoDiminuir,
+                        icon: const Icon(Icons.remove_circle_outline, size: 18),
+                        color: widget.corTextoSecundario,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 30,
-            height: 30,
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              onPressed: widget.aoDiminuir,
-              icon: const Icon(Icons.remove_circle_outline, size: 19),
-              color: widget.corTextoSecundario,
-            ),
-          ),
-          const SizedBox(width: 4),
-          SizedBox(
-            width: 30,
-            height: 30,
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              onPressed: widget.aoAumentar,
-              icon: const Icon(Icons.add_circle_outline, size: 19),
-              color: widget.corDestaque,
+                    const SizedBox(width: 6),
+                    Text(
+                      '${_formatarQtd(widget.item.quantidade)} ${widget.item.tipoQuantidade}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: widget.corDestaque,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: widget.aoAumentar,
+                        icon: const Icon(Icons.add_circle_outline, size: 18),
+                        color: widget.corDestaque,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           SizedBox(
