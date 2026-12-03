@@ -1,45 +1,30 @@
 import 'package:flutter/material.dart';
 import 'itens.dart';
 
+class ResultadoImportacaoJson {
+  final String nomeLista;
+  final List<Itens> itens;
+  final List<String> novosTipos;
+
+  const ResultadoImportacaoJson({
+    required this.nomeLista,
+    required this.itens,
+    required this.novosTipos,
+  });
+}
+
 class ListasConfig {
-  static Map<String, List<Itens>> decodificarListasSalvas(
-    Map<String, dynamic> decoded,
-  ) {
-    final carregadas = <String, List<Itens>>{};
-    decoded.forEach((nomeLista, itensRaw) {
-      if (itensRaw is List) {
-        carregadas[nomeLista] = itensRaw
-            .map((e) => Itens.fromMap(Map<String, dynamic>.from(e as Map)))
-            .toList();
-      }
-    });
-    return carregadas;
-  }
-
-  static Map<String, dynamic> serializarListas(
-    Map<String, List<Itens>> listas,
-  ) {
-    final serializavel = <String, dynamic>{};
-    listas.forEach((nome, lista) {
-      serializavel[nome] = lista.map((e) => e.toMap()).toList();
-    });
-    return serializavel;
-  }
-
-  static ({
-    String nomeLista,
-    List<Itens> itens,
-    List<String> tiposAtualizados,
-  })? montarListaDeJson(
+  static ResultadoImportacaoJson? montarListaDeJson(
     Map<String, dynamic> dados,
     List<String> tiposAtuais,
   ) {
-    final nomeBruto = (dados['nomeLista'] ?? dados['nome'] ?? '').toString().trim();
+    final nomeBruto = (dados['nomeLista'] ?? dados['nome'] ?? 'Nova Lista')
+        .toString()
+        .trim();
+    final nomeLista = nomeBruto.isEmpty ? 'Nova Lista' : nomeBruto;
     final categoriasMap = dados['categorias'];
 
-    if (nomeBruto.isEmpty || categoriasMap is! Map) {
-      return null;
-    }
+    if (categoriasMap is! Map) return null;
 
     final novosItens = <Itens>[];
     final novosTipos = List<String>.from(tiposAtuais);
@@ -50,54 +35,53 @@ class ListasConfig {
 
       for (var i = 0; i < itensVal.length; i++) {
         final raw = itensVal[i];
-        if (raw is Map) {
-          final nome = (raw['nome'] ?? '').toString().trim();
-          if (nome.isEmpty) continue;
+        if (raw is! Map) continue;
 
-          final qtdRaw = raw['quantidade'] ?? 1;
-          final quantidade = qtdRaw is num
-              ? qtdRaw.toDouble()
-              : double.tryParse(qtdRaw.toString().replaceAll(',', '.')) ?? 1.0;
+        final nome = (raw['nome'] ?? '').toString().trim();
+        if (nome.isEmpty) continue;
 
-          final tipo = (raw['tipo'] ?? raw['tipoQuantidade'] ?? 'UN')
-              .toString()
-              .trim()
-              .toUpperCase();
-          if (tipo.isNotEmpty && !novosTipos.contains(tipo)) {
-            novosTipos.add(tipo);
-          }
+        final qtdRaw = raw['quantidade'] ?? 1;
+        final quantidade = qtdRaw is num
+            ? qtdRaw.toDouble()
+            : double.tryParse(qtdRaw.toString().replaceAll(',', '.')) ?? 1.0;
 
-          novosItens.add(
-            Itens(
-              id: '${DateTime.now().microsecondsSinceEpoch}_$i',
-              nome: nome,
-              categoria: catUpper,
-              tipoQuantidade: tipo.isEmpty ? 'UN' : tipo,
-              quantidade: quantidade,
-            ),
-          );
+        final tipo = (raw['tipo'] ?? raw['tipoQuantidade'] ?? 'UN')
+            .toString()
+            .trim()
+            .toUpperCase();
+        if (tipo.isNotEmpty && !novosTipos.contains(tipo)) {
+          novosTipos.add(tipo);
         }
+
+        novosItens.add(
+          Itens(
+            id: '${DateTime.now().microsecondsSinceEpoch}_$i',
+            nome: nome,
+            categoria: catUpper,
+            tipoQuantidade: tipo.isEmpty ? 'UN' : tipo,
+            quantidade: quantidade,
+          ),
+        );
       }
     });
 
-    return (
-      nomeLista: nomeBruto,
+    return ResultadoImportacaoJson(
+      nomeLista: nomeLista,
       itens: novosItens,
-      tiposAtualizados: novosTipos,
+      novosTipos: novosTipos,
     );
   }
 
-  static Future<void> mostrarModalGerenciador({
+  static Future<void> abrirDialogoGerenciarListas({
     required BuildContext context,
     required Map<String, List<Itens>> listas,
     required String listaAtiva,
     required ValueChanged<String> aoSelecionarLista,
     required ValueChanged<String> aoCriarLista,
-    required void Function(String nomeAntigo, String nomeNovo) aoRenomearLista,
+    required void Function(String antigo, String novo) aoRenomearLista,
     required ValueChanged<String> aoExcluirLista,
   }) async {
     final controladorNome = TextEditingController();
-    var ativaLocal = listaAtiva;
 
     await showDialog<void>(
       context: context,
@@ -127,7 +111,6 @@ class ListasConfig {
                         final nome = controladorNome.text.trim();
                         if (nome.isEmpty) return;
                         aoCriarLista(nome);
-                        ativaLocal = nome;
                         setDialogState(() {});
                         controladorNome.clear();
                       },
@@ -139,7 +122,7 @@ class ListasConfig {
                 ...listas.keys.map(
                   (nome) => ListTile(
                     dense: true,
-                    selected: nome == ativaLocal,
+                    selected: nome == listaAtiva,
                     title: Text(nome),
                     subtitle: Text('${(listas[nome] ?? []).length} item(ns)'),
                     onTap: () {
@@ -179,9 +162,6 @@ class ListasConfig {
                                 renomeado.isNotEmpty &&
                                 renomeado != nome) {
                               aoRenomearLista(nome, renomeado);
-                              if (ativaLocal == nome) {
-                                ativaLocal = renomeado;
-                              }
                               setDialogState(() {});
                             }
                           },
@@ -191,9 +171,6 @@ class ListasConfig {
                             icon: const Icon(Icons.delete_outline, size: 18),
                             onPressed: () {
                               aoExcluirLista(nome);
-                              if (ativaLocal == nome) {
-                                ativaLocal = listas.keys.first;
-                              }
                               setDialogState(() {});
                             },
                           ),
