@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'Itens.dart';
+import 'menu_config.dart';
+import 'menu_listas.dart';
 
 void main() {
   runApp(const ListaDeComprasApp());
@@ -62,53 +65,6 @@ class ListaDeComprasApp extends StatelessWidget {
   }
 }
 
-class ItemProduto {
-  final String id;
-  final String nome;
-  final String categoria;
-  final String tipoQuantidade;
-  final double quantidade;
-
-  const ItemProduto({
-    required this.id,
-    required this.nome,
-    required this.categoria,
-    required this.tipoQuantidade,
-    required this.quantidade,
-  });
-
-  ItemProduto copyWith({
-    String? nome,
-    String? categoria,
-    String? tipoQuantidade,
-    double? quantidade,
-  }) {
-    return ItemProduto(
-      id: id,
-      nome: nome ?? this.nome,
-      categoria: categoria ?? this.categoria,
-      tipoQuantidade: tipoQuantidade ?? this.tipoQuantidade,
-      quantidade: quantidade ?? this.quantidade,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'id': id,
-        'nome': nome,
-        'categoria': categoria,
-        'tipoQuantidade': tipoQuantidade,
-        'quantidade': quantidade,
-      };
-
-  factory ItemProduto.fromMap(Map<String, dynamic> map) => ItemProduto(
-        id: map['id']?.toString() ?? '',
-        nome: map['nome']?.toString() ?? '',
-        categoria: map['categoria']?.toString() ?? 'Geral',
-        tipoQuantidade: map['tipoQuantidade']?.toString() ?? 'UN',
-        quantidade: (map['quantidade'] as num?)?.toDouble() ?? 1,
-      );
-}
-
 class TelaPrincipal extends StatefulWidget {
   const TelaPrincipal({super.key});
 
@@ -122,15 +78,11 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   static const List<String> _tiposPadrao = ['UN', 'KG', 'L', 'GR', 'PCT', 'CX'];
 
   int _indiceAtual = 0;
-  final TextEditingController _controladorItens = TextEditingController();
-  final TextEditingController _controladorCategoria = TextEditingController();
   final TextEditingController _controladorNovoTipo = TextEditingController();
-  final FocusNode _focoCampoItens = FocusNode();
 
-  List<ItemProduto> _itens = [];
+  List<Itens> _itens = [];
   List<String> _tiposQuantidade = List<String>.from(_tiposPadrao);
   String _tipoSelecionado = 'UN';
-  final Map<String, bool> _categoriasExpandidas = {};
 
   @override
   void initState() {
@@ -140,10 +92,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
 
   @override
   void dispose() {
-    _controladorItens.dispose();
-    _controladorCategoria.dispose();
     _controladorNovoTipo.dispose();
-    _focoCampoItens.dispose();
     super.dispose();
   }
 
@@ -166,11 +115,8 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         final decoded = jsonDecode(bruto) as List<dynamic>;
         setState(() {
           _itens = decoded
-              .map((e) => ItemProduto.fromMap(Map<String, dynamic>.from(e as Map)))
+              .map((e) => Itens.fromMap(Map<String, dynamic>.from(e as Map)))
               .toList();
-          for (final item in _itens) {
-            _categoriasExpandidas.putIfAbsent(item.categoria, () => true);
-          }
         });
       } catch (_) {}
     }
@@ -189,62 +135,39 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     await prefs.setStringList(_chaveTiposQtd, _tiposQuantidade);
   }
 
-  String _formatarQuantidade(double qtd) {
-    if (qtd == qtd.roundToDouble()) {
-      return qtd.toInt().toString();
-    }
-    return qtd.toStringAsFixed(1).replaceAll('.', ',');
-  }
-
-  void _adicionarItem() {
-    final nome = _controladorItens.text.trim();
-    if (nome.isEmpty) return;
-
-    final categoriaBruta = _controladorCategoria.text.trim();
-    final categoria = categoriaBruta.isEmpty ? 'Geral' : categoriaBruta;
-
+  void _adicionarItem({
+    required String nome,
+    required String categoria,
+    required String tipoQuantidade,
+  }) {
     final indiceExistente = _itens.indexWhere(
       (item) =>
           item.nome.toLowerCase() == nome.toLowerCase() &&
           item.categoria.toLowerCase() == categoria.toLowerCase() &&
-          item.tipoQuantidade == _tipoSelecionado,
+          item.tipoQuantidade == tipoQuantidade,
     );
 
     setState(() {
-      _categoriasExpandidas.putIfAbsent(categoria, () => true);
       if (indiceExistente != -1) {
         final atual = _itens[indiceExistente];
         _itens[indiceExistente] = atual.copyWith(quantidade: atual.quantidade + 1);
       } else {
         _itens.insert(
           0,
-          ItemProduto(
+          Itens(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             nome: nome,
             categoria: categoria,
-            tipoQuantidade: _tipoSelecionado,
+            tipoQuantidade: tipoQuantidade,
             quantidade: 1,
           ),
         );
       }
-      _controladorItens.clear();
     });
     _salvarItens();
   }
 
-  void _ativarEntradaPorMicrofone() {
-    FocusScope.of(context).requestFocus(_focoCampoItens);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Foque no campo Itens e use o microfone do teclado para ditar o item.',
-        ),
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
-
-  void _alterarQuantidadeItem(ItemProduto alvo, double delta) {
+  void _alterarQuantidade(Itens alvo, double delta) {
     final indice = _itens.indexWhere((i) => i.id == alvo.id);
     if (indice == -1) return;
 
@@ -260,7 +183,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     _salvarItens();
   }
 
-  void _removerItem(ItemProduto alvo) {
+  void _removerItem(Itens alvo) {
     setState(() {
       _itens.removeWhere((i) => i.id == alvo.id);
     });
@@ -284,252 +207,57 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     }
   }
 
-  Widget _construirAbaLista(BuildContext context) {
-    const branco = Color(0xFFFFFFFF);
-    const cinzaClaro = Color(0xFFF4F4F5);
-    const cinzaBorda = Color(0xFFD4D4D8);
-    const cinzaTexto = Color(0xFF52525B);
-    const vermelho = Color(0xFFDC2626);
+  @override
+  Widget build(BuildContext context) {
+    final telas = [
+      MenuListas(
+        itens: _itens,
+        tiposQuantidade: _tiposQuantidade,
+        tipoSelecionado: _tipoSelecionado,
+        aoMudarTipo: (novoTipo) => setState(() => _tipoSelecionado = novoTipo),
+        aoAdicionarItem: _adicionarItem,
+        aoAlterarQuantidade: _alterarQuantidade,
+        aoRemoverItem: _removerItem,
+      ),
+      const Center(child: Text('Calculadora — próxima etapa')),
+      MenuConfig(
+        tiposQuantidade: _tiposQuantidade,
+        controladorNovoTipo: _controladorNovoTipo,
+        aoAdicionarTipo: _adicionarTipoQuantidade,
+      ),
+    ];
 
-    final Map<String, List<ItemProduto>> agrupados = {};
-    for (final item in _itens) {
-      agrupados.putIfAbsent(item.categoria, () => []).add(item);
-    }
-    final categoriasOrdenadas = agrupados.keys.toList();
-
-    return Column(
-      children: [
-        Container(
-          color: branco,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _controladorItens,
-                      focusNode: _focoCampoItens,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _adicionarItem(),
-                      decoration: InputDecoration(
-                        labelText: 'Itens',
-                        hintText: 'Digite ou dite um item...',
-                        filled: true,
-                        fillColor: cinzaClaro,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: cinzaBorda),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: cinzaBorda),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: vermelho, width: 1.5),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.outlined(
-                    onPressed: _ativarEntradaPorMicrofone,
-                    tooltip: 'Adicionar por microfone',
-                    style: IconButton.styleFrom(
-                      side: const BorderSide(color: cinzaBorda),
-                      backgroundColor: cinzaClaro,
-                      foregroundColor: vermelho,
-                      minimumSize: const Size(48, 48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    icon: const Icon(Icons.mic),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _adicionarItem,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: vermelho,
-                      foregroundColor: branco,
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: const Icon(Icons.add),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: _controladorCategoria,
-                      decoration: InputDecoration(
-                        labelText: 'Categoria',
-                        hintText: 'Geral',
-                        isDense: true,
-                        filled: true,
-                        fillColor: cinzaClaro,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: cinzaBorda),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: cinzaBorda),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: vermelho, width: 1.5),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: DropdownButtonFormField<String>(
-                      value: _tiposQuantidade.contains(_tipoSelecionado)
-                          ? _tipoSelecionado
-                          : _tiposQuantidade.first,
-                      decoration: InputDecoration(
-                        labelText: 'Tipo',
-                        isDense: true,
-                        filled: true,
-                        fillColor: cinzaClaro,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: cinzaBorda),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: cinzaBorda),
-                        ),
-                      ),
-                      items: _tiposQuantidade
-                          .map(
-                            (tipo) => DropdownMenuItem(
-                              value: tipo,
-                              child: Text(
-                                tipo,
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (valor) {
-                        if (valor != null) {
-                          setState(() => _tipoSelecionado = valor);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Lista de Compras',
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
-        const Divider(height: 1, color: cinzaBorda),
-        Expanded(
-          child: categoriasOrdenadas.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Nenhum item na lista.\nAdicione pelo campo Itens.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: cinzaTexto),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: categoriasOrdenadas.length,
-                  itemBuilder: (context, idxCategoria) {
-                    final categoria = categoriasOrdenadas[idxCategoria];
-                    final itensCategoria = agrupados[categoria]!;
-                    final expandida = _categoriasExpandidas[categoria] ?? true;
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: branco,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: cinzaBorda),
-                      ),
-                      child: Theme(
-                        data: Theme.of(context).copyWith(
-                          dividerColor: Colors.transparent,
-                        ),
-                        child: ExpansionTile(
-                          key: PageStorageKey('cat_$categoria'),
-                          initiallyExpanded: expandida,
-                          onExpansionChanged: (aberta) {
-                            setState(() => _categoriasExpandidas[categoria] = aberta);
-                          },
-                          iconColor: vermelho,
-                          collapsedIconColor: cinzaTexto,
-                          title: Text(
-                            '$categoria (${itensCategoria.length})',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
-                          children: itensCategoria.map((item) {
-                            return Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 0, 8, 10),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: cinzaClaro,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.nome,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    IconButton(
-                                      onPressed: () => _alterarQuantidadeItem(item, -1),
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Icons.remove_circle_outline),
-                                      color: cinzaTexto,
-                                    ),
-                                    Text(
-                                      '${_formatarQuantidade(item.quantidade)} ${item.tipoQuantidade}',
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: vermelho,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      onPressed: () => _alterarQuantidadeItem(item, 1),
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Ico
+      ),
+      body: telas[_indiceAtual],
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _indiceAtual,
+        onDestinationSelected: (novoIndice) {
+          setState(() => _indiceAtual = novoIndice);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.checklist_outlined),
+            selectedIcon: Icon(Icons.checklist),
+            label: 'Lista',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calculate_outlined),
+            selectedIcon: Icon(Icons.calculate),
+            label: 'Calculadora',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Configurações',
+          ),
+        ],
+      ),
+    );
+  }
+}
