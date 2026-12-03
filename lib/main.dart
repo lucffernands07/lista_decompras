@@ -190,6 +190,29 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     _salvarItens();
   }
 
+  void _renomearCategoria(String categoriaAntiga, String categoriaNova) {
+    setState(() {
+      _itens = _itens
+          .map(
+            (item) => item.categoria == categoriaAntiga
+                ? item.copyWith(categoria: categoriaNova)
+                : item,
+          )
+          .toList();
+    });
+    _salvarItens();
+  }
+
+  void _moverItemCategoria(Itens alvo, String novaCategoria) {
+    final indice = _itens.indexWhere((i) => i.id == alvo.id);
+    if (indice == -1) return;
+
+    setState(() {
+      _itens[indice] = alvo.copyWith(categoria: novaCategoria);
+    });
+    _salvarItens();
+  }
+
   void _adicionarTipoQuantidade() {
     final novo = _controladorNovoTipo.text.trim().toUpperCase();
     if (novo.isEmpty) return;
@@ -218,6 +241,8 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         aoAdicionarItem: _adicionarItem,
         aoAlterarQuantidade: _alterarQuantidade,
         aoRemoverItem: _removerItem,
+        aoRenomearCategoria: _renomearCategoria,
+        aoMoverItemCategoria: _moverItemCategoria,
       ),
       const Center(child: Text('Calculadora — próxima etapa')),
       MenuConfig(
