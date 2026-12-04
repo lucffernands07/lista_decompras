@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
 import 'itens.dart';
 
@@ -36,7 +36,7 @@ class ListasConfig {
     required String nomeLista,
     required List<Itens> itens,
   }) {
-    final Map<String, List>> categorias = {};
+    final Map<String, List<dynamic>> categorias = {};
 
     for (final item in itens) {
       final catLimpa = item.categoria.trim();
@@ -58,6 +58,40 @@ class ListasConfig {
     };
   }
 
+  static Future<(int status, String body)> _requisicaoHttp({
+    required String metodo,
+    required String url,
+    required Map<String, String> headers,
+    String? corpo,
+  }) {
+    final completer = Completer<(int, String)>();
+    final req = web.XMLHttpRequest();
+    req.open(metodo, url);
+    headers.forEach((chave, valor) {
+      req.setRequestHeader(chave, valor);
+    });
+
+    req.onLoadEnd.listen((_) {
+      if (!completer.isCompleted) {
+        completer.complete((req.status, req.responseText));
+      }
+    });
+
+    req.onError.listen((_) {
+      if (!completer.isCompleted) {
+        completer.completeError(Exception('Falha de rede ao conectar ao GitHub.'));
+      }
+    });
+
+    if (corpo != null) {
+      req.send(corpo);
+    } else {
+      req.send();
+    }
+
+    return completer.future;
+  }
+
   static Future<void> salvarNoGitHub({
     required String dono,
     required String repositorio,
@@ -72,9 +106,8 @@ class ListasConfig {
       throw Exception('Configure o token do GitHub antes de salvar.');
     }
 
-    final uri = Uri.parse(
-      'https://api.github.com/repos/$dono/$repositorio/contents/$caminhoArquivo',
-    );
+    final url =
+        'https://api.github.com/repos/$dono/$repositorio/contents/$caminhoArquivo';
     final headers = {
       'Authorization': 'Bearer $token',
       'Accept': 'application/vnd.github+json',
@@ -83,25 +116,28 @@ class ListasConfig {
     };
 
     String? shaAtual;
-    final getResp = await http.get(
-      Uri.parse('${uri.toString()}?ref=$branch'),
+    final (statusGet, bodyGet) = await _requisicaoHttp(
+      metodo: 'GET',
+      url: '$url?ref=$branch',
       headers: headers,
     );
-    if (getResp.statusCode == 200) {
-      final dados = jsonDecode(getResp.body) as Map<String, dynamic>;
+
+    if (statusGet == 200) {
+      final dados = jsonDecode(bodyGet) as Map<String, dynamic>;
       shaAtual = dados['sha'] as String?;
-    } else if (getResp.statusCode != 404) {
-      throw Exception('Erro ao consultar arquivo (${getResp.statusCode}).');
+    } else if (statusGet != 404) {
+      throw Exception('Erro ao consultar arquivo ($statusGet).');
     }
 
     final payload = exportarParaJson(nomeLista: nomeLista, itens: itens);
     final jsonFormatado = const JsonEncoder.withIndent('  ').convert(payload);
     final base64Conteudo = base64Encode(utf8.encode(jsonFormatado));
 
-    final putResp = await http.put(
-      uri,
+    final (statusPut, bodyPut) = await _requisicaoHttp(
+      metodo: 'PUT',
+      url: url,
       headers: headers,
-      body: jsonEncode({
+      corpo: jsonEncode({
         'message': mensagemCommit,
         'content': base64Conteudo,
         'branch': branch,
@@ -109,8 +145,8 @@ class ListasConfig {
       }),
     );
 
-    if (putResp.statusCode != 200 && putResp.statusCode != 201) {
-      throw Exception('Erro ao salvar no GitHub (${putResp.statusCode}).');
+    if (statusPut != 200 && statusPut != 201) {
+      throw Exception('Erro ao salvar no GitHub ($statusPut): $bodyPut');
     }
   }
 
