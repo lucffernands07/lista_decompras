@@ -200,11 +200,11 @@ class _MenuListasState extends State<MenuListas> {
   ) {
     if (opcoes.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 32,
+      height: 34,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: opcoes.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
           final texto = opcoes[i];
           return ActionChip(
@@ -246,7 +246,7 @@ class _MenuListasState extends State<MenuListas> {
       children: [
         Container(
           color: branco,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -267,7 +267,7 @@ class _MenuListasState extends State<MenuListas> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   IconButton.outlined(
                     onPressed: _acionarMicrofone,
                     tooltip: 'Adicionar por microfone',
@@ -299,7 +299,7 @@ class _MenuListasState extends State<MenuListas> {
                 ],
               ),
               if (_historicoItens.isNotEmpty) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 _barraHistorico(
                   _historicoItens,
                   (val) {
@@ -315,7 +315,7 @@ class _MenuListasState extends State<MenuListas> {
                   cinzaTexto,
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -332,7 +332,7 @@ class _MenuListasState extends State<MenuListas> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   SizedBox(
                     width: 104,
                     child: DropdownButtonFormField<String>(
@@ -366,7 +366,7 @@ class _MenuListasState extends State<MenuListas> {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               _barraHistorico(
                 _historicoCategorias,
                 (val) {
@@ -396,7 +396,7 @@ class _MenuListasState extends State<MenuListas> {
                   ),
                 )
               : ReorderableListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   buildDefaultDragHandles: false,
                   itemCount: categorias.length,
                   onReorder: (oldIndex, newIndex) {
@@ -423,100 +423,90 @@ class _MenuListasState extends State<MenuListas> {
                       builder: (context, candidateData, _) {
                         final emHover = candidateData.isNotEmpty;
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(
-                            color: emHover ? vermelho.withOpacity(0.06) : branco,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: emHover ? vermelho : cinzaBorda,
-                              width: emHover ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Theme(
-                            data: Theme.of(context).copyWith(
-                              dividerColor: Colors.transparent,
-                            ),
-                            child: ExpansionTile(
-                              key: PageStorageKey('cat_$cat'),
-                              initiallyExpanded: expandida,
-                              onExpansionChanged: (aberta) {
-                                setState(
-                                  () => _categoriasExpandidas[cat] = aberta,
-                                );
-                              },
-                              iconColor: vermelho,
-                              collapsedIconColor: cinzaTexto,
-                              title: Row(
-                                children: [
-                                  ReorderableDragStartListener(
-                                    index: index,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(right: 8),
-                                      child: Icon(
-                                        Icons.drag_indicator,
-                                        size: 20,
-                                        color: cinzaTexto,
+                          color: emHover ? vermelho.withOpacity(0.06) : Colors.transparent,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                child: Row(
+                                  children: [
+                                    ReorderableDragStartListener(
+                                      index: index,
+                                      child: const Padding(
+                                        padding: EdgeInsets.only(right: 10),
+                                        child: Icon(
+                                          Icons.drag_indicator,
+                                          size: 20,
+                                          color: cinzaTexto,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      '$cat (${listaCat.length})',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 15,
+                                    Expanded(
+                                      child: InkWell(
+                                        onTap: () => setState(
+                                          () => _categoriasExpandidas[cat] = !expandida,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 4),
+                                          child: Text(
+                                            '$cat (${listaCat.length})',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 17,
+                                              letterSpacing: 0.4,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  IconButton(
-                                    onPressed: () => _editarCategoria(cat),
-                                    visualDensity: VisualDensity.compact,
-                                    tooltip: 'Editar categoria',
-                                    icon: const Icon(Icons.edit, size: 18),
-                                    color: cinzaTexto,
-                                  ),
-                                ],
+                                    IconButton(
+                                      onPressed: () => _editarCategoria(cat),
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Editar categoria',
+                                      icon: const Icon(Icons.edit, size: 18),
+                                      color: cinzaTexto,
+                                    ),
+                                    IconButton(
+                                      onPressed: () => setState(
+                                        () => _categoriasExpandidas[cat] = !expandida,
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(
+                                        expandida
+                                            ? Icons.expand_less
+                                            : Icons.expand_more,
+                                        size: 22,
+                                        color: expandida ? vermelho : cinzaTexto,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              children: listaCat.map((item) {
-                                final card = CardItemLista(
-                                  item: item,
-                                  corFundo: cinzaClaro,
-                                  corTextoSecundario: cinzaTexto,
-                                  corDestaque: vermelho,
-                                  aoDiminuir: () =>
-                                      widget.aoAlterarQuantidade(item, -1),
-                                  aoAumentar: () =>
-                                      widget.aoAlterarQuantidade(item, 1),
-                                  aoEditar: () => _editarItem(item),
-                                  aoRemover: () => widget.aoRemoverItem(item),
-                                );
-                                return Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(12, 0, 8, 10),
-                                  child: LongPressDraggable<Itens>(
-                                    data: item,
-                                    feedback: Material(
-                                      elevation: 4,
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: SizedBox(width: 280, child: card),
-                                    ),
-                                    childWhenDragging: Opacity(
-                                      opacity: 0.4,
-                                      child: card,
-                                    ),
-                                    child: card,
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-}
+                              if (expandida)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Column(
+                                    children: listaCat.map((item) {
+                                      final card = CardItemLista(
+                                        item: item,
+                                        corFundo: cinzaClaro,
+                                        corTextoSecundario: cinzaTexto,
+                                        corDestaque: vermelho,
+                                        aoDiminuir: () =>
+                                            widget.aoAlterarQuantidade(item, -1),
+                                        aoAumentar: () =>
+                                            widget.aoAlterarQuantidade(item, 1),
+                                        aoEditar: () => _editarItem(item),
+                                        aoRemover: () => widget.aoRemoverItem(item),
+                                      );
+                                      return Padding(
+                                        padding: const EdgeInsets.only(bottom: 12),
+                                        child: LongPressDraggable<Itens>(
+                                          data: item,
+                                          feedback: Material(
+                                            elevation: 4,
+                                            borderRadius: BorderRadius.circular(8),
+                                            child: SizedBox(width: 280, child: card),
+                                          ),
+                                          childWhenDrag
