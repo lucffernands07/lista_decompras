@@ -43,106 +43,95 @@ class MenuListas extends StatefulWidget {
 }
 
 class _MenuListasState extends State<MenuListas> {
-  final TextEditingController _controladorItens = TextEditingController();
-  final TextEditingController _controladorCategoria = TextEditingController();
-  final FocusNode _focoCampoItens = FocusNode();
-  final Map<String, bool> _categoriasExpandidas = {};
-  final List<String> _ordemCategorias = [];
-  final List<String> _historicoItens = [];
-  final List<String> _historicoCategorias = ['GERAL', 'MERCEARIA', 'MISTURA'];
+  final _ctrlItem = TextEditingController();
+  final _ctrlCat = TextEditingController();
+  final _focoItem = FocusNode();
+  final Map<String, bool> _expandidas = {};
+  final List<String> _ordemCats = [];
+  final List<String> _histItens = [];
+
+  static const _branco = Color(0xFFFFFFFF);
+  static const _cinzaClaro = Color(0xFFF4F4F5);
+  static const _cinzaBorda = Color(0xFFD4D4D8);
+  static const _cinzaTexto = Color(0xFF52525B);
+  static const _vermelho = Color(0xFFDC2626);
 
   @override
   void dispose() {
-    _controladorItens.dispose();
-    _controladorCategoria.dispose();
-    _focoCampoItens.dispose();
+    _ctrlItem.dispose();
+    _ctrlCat.dispose();
+    _focoItem.dispose();
     super.dispose();
   }
 
-  String _formatarNomeItem(String bruto) {
+  String _formatarNome(String bruto) {
     final limpo = bruto.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (limpo.isEmpty) return '';
-    final palavras = limpo.split(' ');
-    if (palavras.length > 1) {
-      return palavras
+    final partes = limpo.split(' ');
+    if (partes.length > 1) {
+      return partes
           .map((p) => p.isEmpty ? p : '${p[0].toUpperCase()}${p.substring(1)}')
           .join(' ');
     }
     return limpo.toLowerCase();
   }
 
-  void _registrarHistorico(List<String> lista, String valor) {
-    final limpo = valor.trim();
-    if (limpo.isEmpty) return;
-    lista.removeWhere((e) => e.toLowerCase() == limpo.toLowerCase());
-    lista.insert(0, limpo);
-    if (lista.length > 12) {
-      lista.removeRange(12, lista.length);
-    }
+  void _definirTexto(TextEditingController ctrl, String texto) {
+    setState(() {
+      ctrl.text = texto;
+      ctrl.selection = TextSelection.collapsed(offset: texto.length);
+    });
   }
 
-  void _sincronizarOrdemCategorias(Iterable<String> atuais) {
-    _ordemCategorias.removeWhere((cat) => !atuais.contains(cat));
-    for (final cat in atuais) {
-      if (!_ordemCategorias.contains(cat)) {
-        _ordemCategorias.add(cat);
+  void _setTodas(bool expandida) {
+    setState(() {
+      for (final c in _ordemCats) {
+        _expandidas[c] = expandida;
       }
-    }
+    });
   }
 
   void _enviarItem() {
-    final nome = _formatarNomeItem(_controladorItens.text);
+    final nome = _formatarNome(_ctrlItem.text);
     if (nome.isEmpty) return;
-
-    final categoriaBruta = _controladorCategoria.text.trim().toUpperCase();
-    final categoria = categoriaBruta.isEmpty ? 'GERAL' : categoriaBruta;
+    final catRaw = _ctrlCat.text.trim().toUpperCase();
+    final cat = catRaw.isEmpty ? 'GERAL' : catRaw;
     final tipo = widget.tiposQuantidade.contains(widget.tipoSelecionado)
         ? widget.tipoSelecionado
         : widget.tiposQuantidade.first;
 
     setState(() {
-      _registrarHistorico(_historicoItens, nome);
-      _registrarHistorico(_historicoCategorias, categoria);
-      _categoriasExpandidas[categoria] = true;
-      if (!_ordemCategorias.contains(categoria)) {
-        _ordemCategorias.add(categoria);
-      }
+      _histItens.removeWhere((e) => e.toLowerCase() == nome.toLowerCase());
+      _histItens.insert(0, nome);
+      if (_histItens.length > 12) _histItens.removeRange(12, _histItens.length);
+      _expandidas[cat] = true;
+      if (!_ordemCats.contains(cat)) _ordemCats.add(cat);
     });
 
-    widget.aoAdicionarItem(
-      nome: nome,
-      categoria: categoria,
-      tipoQuantidade: tipo,
-    );
-    _controladorItens.clear();
+    widget.aoAdicionarItem(nome: nome, categoria: cat, tipoQuantidade: tipo);
+    _ctrlItem.clear();
   }
 
-  void _acionarMicrofone() {
-    FocusScope.of(context).requestFocus(_focoCampoItens);
+  void _microfone() {
+    FocusScope.of(context).requestFocus(_focoItem);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text(
-          'Campo itens focado — use o microfone do teclado para ditar.',
-        ),
+        content: Text('Campo itens focado — use o microfone do teclado.'),
         duration: Duration(seconds: 2),
       ),
     );
   }
 
-  Future<void> _editarCategoria(String atual) async {
-    final novoBruto = await mostrarDialogoEditarCategoria(context, atual);
-    if (novoBruto == null) return;
-    final novo = novoBruto.trim().toUpperCase();
+  Future<void> _editarCat(String atual) async {
+    final novoRaw = await mostrarDialogoEditarCategoria(context, atual);
+    if (novoRaw == null) return;
+    final novo = novoRaw.trim().toUpperCase();
     if (novo.isEmpty || novo == atual) return;
-
-    final expandida = _categoriasExpandidas.remove(atual) ?? true;
-    final idx = _ordemCategorias.indexOf(atual);
+    final exp = _expandidas.remove(atual) ?? true;
+    final idx = _ordemCats.indexOf(atual);
     setState(() {
-      _categoriasExpandidas[novo] = expandida;
-      _registrarHistorico(_historicoCategorias, novo);
-      if (idx != -1) {
-        _ordemCategorias[idx] = novo;
-      }
+      _expandidas[novo] = exp;
+      if (idx != -1) _ordemCats[idx] = novo;
     });
     widget.aoRenomearCategoria(atual, novo);
   }
@@ -153,86 +142,68 @@ class _MenuListasState extends State<MenuListas> {
       item,
       widget.tiposQuantidade,
     );
-    if (res != null) {
-      final nomeFormatado = _formatarNomeItem(res.$1);
-      if (nomeFormatado.isEmpty) return;
-      widget.aoEditarItem(item, nomeFormatado, res.$2);
-    }
+    if (res == null) return;
+    final nome = _formatarNome(res.$1);
+    if (nome.isNotEmpty) widget.aoEditarItem(item, nome, res.$2);
   }
 
-  InputDecoration _decoracao(
-    String label,
-    Color cinzaClaro,
-    Color cinzaBorda,
-    Color vermelho, {
-    String? hint,
-    bool dense = false,
-  }) {
-    final bordaNormal = OutlineInputBorder(
+  InputDecoration _decoracao(String label, {String? hint}) {
+    final borda = OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: BorderSide(color: cinzaBorda),
+      borderSide: const BorderSide(color: _cinzaBorda),
     );
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      isDense: dense,
+      isDense: true,
       filled: true,
-      fillColor: cinzaClaro,
-      contentPadding: EdgeInsets.symmetric(
-        horizontal: dense ? 10 : 12,
-        vertical: dense ? 8 : 10,
-      ),
-      border: bordaNormal,
-      enabledBorder: bordaNormal,
+      fillColor: _cinzaClaro,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      border: borda,
+      enabledBorder: borda,
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: vermelho, width: 1.5),
+        borderSide: const BorderSide(color: _vermelho, width: 1.5),
       ),
     );
   }
 
-  Widget _barraHistorico(
-    List<String> opcoes,
-    ValueChanged<String> aoSelecionar,
-    Color cinzaClaro,
-    Color cinzaBorda,
-    Color cinzaTexto,
-  ) {
-    if (opcoes.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
-      height: 30,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: opcoes.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
-        itemBuilder: (context, i) {
-          final texto = opcoes[i];
-          return ActionChip(
-            label: Text(
-              texto,
-              style: TextStyle(fontSize: 11, color: cinzaTexto),
-            ),
-            backgroundColor: cinzaClaro,
-            side: BorderSide(color: cinzaBorda),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            onPressed: () => aoSelecionar(texto),
-          );
-        },
+  Widget _botaoAcaoTodos({
+    required String rotulo,
+    required IconData icone,
+    required Color cor,
+    required VoidCallback onPressed,
+  }) {
+    return Expanded(
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: cor,
+          backgroundColor: _cinzaClaro,
+          side: const BorderSide(color: _cinzaBorda),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        icon: Icon(icone, size: 18),
+        label: Text(
+          rotulo,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        ),
       ),
     );
   }
 
-  Widget _construirCabecalhoEntradas(
-    Color branco,
-    Color cinzaClaro,
-    Color cinzaBorda,
-    Color cinzaTexto,
-    Color vermelho,
-  ) {
+  Widget _cabecalho() {
+    final tipoAtual = widget.tiposQuantidade.contains(widget.tipoSelecionado)
+        ? widget.tipoSelecionado
+        : widget.tiposQuantidade.first;
+
     return Container(
-      color: branco,
+      color: _branco,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -241,28 +212,24 @@ class _MenuListasState extends State<MenuListas> {
             children: [
               Expanded(
                 child: TextField(
-                  controller: _controladorItens,
-                  focusNode: _focoCampoItens,
+                  controller: _ctrlItem,
+                  focusNode: _focoItem,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _enviarItem(),
                   decoration: _decoracao(
                     'Itens',
-                    cinzaClaro,
-                    cinzaBorda,
-                    vermelho,
                     hint: 'Digite ou dite um item...',
-                    dense: true,
                   ),
                 ),
               ),
               const SizedBox(width: 6),
               IconButton.outlined(
-                onPressed: _acionarMicrofone,
+                onPressed: _microfone,
                 tooltip: 'Adicionar por microfone',
                 style: IconButton.styleFrom(
-                  side: BorderSide(color: cinzaBorda),
-                  backgroundColor: cinzaClaro,
-                  foregroundColor: vermelho,
+                  side: const BorderSide(color: _cinzaBorda),
+                  backgroundColor: _cinzaClaro,
+                  foregroundColor: _vermelho,
                   minimumSize: const Size(42, 42),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -274,8 +241,8 @@ class _MenuListasState extends State<MenuListas> {
               FilledButton(
                 onPressed: _enviarItem,
                 style: FilledButton.styleFrom(
-                  backgroundColor: vermelho,
-                  foregroundColor: branco,
+                  backgroundColor: _vermelho,
+                  foregroundColor: _branco,
                   minimumSize: const Size(42, 42),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   shape: RoundedRectangleBorder(
@@ -286,21 +253,27 @@ class _MenuListasState extends State<MenuListas> {
               ),
             ],
           ),
-          if (_historicoItens.isNotEmpty) ...[
+          if (_histItens.isNotEmpty) ...[
             const SizedBox(height: 6),
-            _barraHistorico(
-              _historicoItens,
-              (val) {
-                setState(() {
-                  _controladorItens.text = val;
-                  _controladorItens.selection = TextSelection.fromPosition(
-                    TextPosition(offset: val.length),
-                  );
-                });
-              },
-              cinzaClaro,
-              cinzaBorda,
-              cinzaTexto,
+            SizedBox(
+              height: 30,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _histItens.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (_, i) => ActionChip(
+                  label: Text(
+                    _histItens[i],
+                    style: const TextStyle(fontSize: 11, color: _cinzaTexto),
+                  ),
+                  backgroundColor: _cinzaClaro,
+                  side: const BorderSide(color: _cinzaBorda),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onPressed: () => _definirTexto(_ctrlItem, _histItens[i]),
+                ),
+              ),
             ),
           ],
           const SizedBox(height: 8),
@@ -308,16 +281,9 @@ class _MenuListasState extends State<MenuListas> {
             children: [
               Expanded(
                 child: TextField(
-                  controller: _controladorCategoria,
+                  controller: _ctrlCat,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: _decoracao(
-                    'Categoria',
-                    cinzaClaro,
-                    cinzaBorda,
-                    vermelho,
-                    hint: 'GERAL',
-                    dense: true,
-                  ),
+                  decoration: _decoracao('Categoria', hint: 'GERAL'),
                 ),
               ),
               const SizedBox(width: 6),
@@ -325,16 +291,8 @@ class _MenuListasState extends State<MenuListas> {
                 width: 96,
                 child: DropdownButtonFormField<String>(
                   isExpanded: true,
-                  value: widget.tiposQuantidade.contains(widget.tipoSelecionado)
-                      ? widget.tipoSelecionado
-                      : widget.tiposQuantidade.first,
-                  decoration: _decoracao(
-                    'Tipo',
-                    cinzaClaro,
-                    cinzaBorda,
-                    vermelho,
-                    dense: true,
-                  ),
+                  value: tipoAtual,
+                  decoration: _decoracao('Tipo'),
                   items: widget.tiposQuantidade
                       .map(
                         (t) => DropdownMenuItem(
@@ -354,197 +312,173 @@ class _MenuListasState extends State<MenuListas> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          _barraHistorico(
-            _historicoCategorias,
-            (val) {
-              final maiusculo = val.toUpperCase();
-              setState(() {
-                _controladorCategoria.text = maiusculo;
-                _controladorCategoria.selection = TextSelection.fromPosition(
-                  TextPosition(offset: maiusculo.length),
-                );
-              });
-            },
-            cinzaClaro,
-            cinzaBorda,
-            cinzaTexto,
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _botaoAcaoTodos(
+                rotulo: 'Ocultar todos',
+                icone: Icons.unfold_less,
+                cor: _cinzaTexto,
+                onPressed: () => _setTodas(false),
+              ),
+              const SizedBox(width: 8),
+              _botaoAcaoTodos(
+                rotulo: 'Expandir todos',
+                icone: Icons.unfold_more,
+                cor: _vermelho,
+                onPressed: () => _setTodas(true),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _construirBlocoCategoria(
-    BuildContext context,
-    int index,
-    String cat,
-    List<Itens> listaCat,
-    Color cinzaClaro,
-    Color cinzaBorda,
-    Color cinzaTexto,
-    Color vermelho,
-  ) {
-    final expandida = _categoriasExpandidas[cat] ?? true;
+  Widget _blocoCategoria(int index, String cat, List<Itens> listaCat) {
+    final expandida = _expandidas[cat] ?? true;
+    void alternar() => setState(() => _expandidas[cat] = !expandida);
 
     return DragTarget<Itens>(
       key: ValueKey('drag_cat_$cat'),
       onWillAccept: (item) =>
           item != null && item.categoria.trim().toUpperCase() != cat,
       onAccept: (item) {
-        setState(() => _categoriasExpandidas[cat] = true);
+        setState(() => _expandidas[cat] = true);
         widget.aoMoverItemCategoria(item, cat);
       },
-      builder: (context, candidateData, _) {
-        final emHover = candidateData.isNotEmpty;
-        return Container(
-          color: emHover ? vermelho.withOpacity(0.06) : Colors.transparent,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    ReorderableDragStartListener(
-                      index: index,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Icon(
-                          Icons.drag_indicator,
-                          size: 18,
-                          color: cinzaTexto,
-                        ),
+      builder: (_, candidateData, __) => Container(
+        color: candidateData.isNotEmpty
+            ? _vermelho.withOpacity(0.06)
+            : Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: const Padding(
+                      padding: EdgeInsets.only(right: 8),
+                      child: Icon(
+                        Icons.drag_indicator,
+                        size: 18,
+                        color: _cinzaTexto,
                       ),
                     ),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => setState(
-                          () => _categoriasExpandidas[cat] = !expandida,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Text(
-                            '$cat (${listaCat.length})',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 24,
-                              letterSpacing: 0.3,
-                            ),
+                  ),
+                  Expanded(
+                    child: InkWell(
+                      onTap: alternar,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(
+                          '$cat (${listaCat.length})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 22,
+                            letterSpacing: 0.3,
                           ),
                         ),
                       ),
                     ),
-                    IconButton(
-                      onPressed: () => _editarCategoria(cat),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 32,
-                      ),
-                      tooltip: 'Editar categoria',
-                      icon: Icon(Icons.edit, size: 17, color: cinzaTexto),
+                  ),
+                  IconButton(
+                    onPressed: () => _editarCat(cat),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
                     ),
-                    IconButton(
-                      onPressed: () => setState(
-                        () => _categoriasExpandidas[cat] = !expandida,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 32,
-                      ),
-                      icon: Icon(
-                        expandida ? Icons.expand_less : Icons.expand_more,
-                        size: 20,
-                        color: expandida ? vermelho : cinzaTexto,
-                      ),
+                    tooltip: 'Editar categoria',
+                    icon: const Icon(Icons.edit, size: 17, color: _cinzaTexto),
+                  ),
+                  IconButton(
+                    onPressed: alternar,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
                     ),
-                  ],
+                    icon: Icon(
+                      expandida ? Icons.expand_less : Icons.expand_more,
+                      size: 20,
+                      color: expandida ? _vermelho : _cinzaTexto,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (expandida)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Column(
+                  children: listaCat.map((item) {
+                    final card = CardItemLista(
+                      item: item,
+                      corFundo: _cinzaClaro,
+                      corTextoSecundario: _cinzaTexto,
+                      corDestaque: _vermelho,
+                      aoDiminuir: () => widget.aoAlterarQuantidade(item, -1),
+                      aoAumentar: () => widget.aoAlterarQuantidade(item, 1),
+                      aoEditar: () => _editarItem(item),
+                      aoRemover: () => widget.aoRemoverItem(item),
+                    );
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: LongPressDraggable<Itens>(
+                        data: item,
+                        feedback: Material(
+                          elevation: 4,
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox(width: 280, child: card),
+                        ),
+                        childWhenDragging: Opacity(opacity: 0.4, child: card),
+                        child: card,
+                      ),
+                    );
+                  }).toList(),
                 ),
               ),
-              if (expandida)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Column(
-                    children: listaCat.map((item) {
-                      final card = CardItemLista(
-                        item: item,
-                        corFundo: cinzaClaro,
-                        corTextoSecundario: cinzaTexto,
-                        corDestaque: vermelho,
-                        aoDiminuir: () => widget.aoAlterarQuantidade(item, -1),
-                        aoAumentar: () => widget.aoAlterarQuantidade(item, 1),
-                        aoEditar: () => _editarItem(item),
-                        aoRemover: () => widget.aoRemoverItem(item),
-                      );
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: LongPressDraggable<Itens>(
-                          data: item,
-                          feedback: Material(
-                            elevation: 4,
-                            borderRadius: BorderRadius.circular(8),
-                            child: SizedBox(width: 280, child: card),
-                          ),
-                          childWhenDragging: Opacity(
-                            opacity: 0.4,
-                            child: card,
-                          ),
-                          child: card,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              Divider(height: 1, color: cinzaBorda),
-            ],
-          ),
-        );
-      },
+            const Divider(height: 1, color: _cinzaBorda),
+          ],
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    const branco = Color(0xFFFFFFFF);
-    const cinzaClaro = Color(0xFFF4F4F5);
-    const cinzaBorda = Color(0xFFD4D4D8);
-    const cinzaTexto = Color(0xFF52525B);
-    const vermelho = Color(0xFFDC2626);
-
     final Map<String, List<Itens>> agrupados = {};
     for (final item in widget.itens) {
-      final catNormalizada = item.categoria.trim().toUpperCase().isEmpty
-          ? 'GERAL'
-          : item.categoria.trim().toUpperCase();
-      agrupados.putIfAbsent(catNormalizada, () => []).add(item);
-      _categoriasExpandidas.putIfAbsent(catNormalizada, () => true);
+      final catRaw = item.categoria.trim().toUpperCase();
+      final cat = catRaw.isEmpty ? 'GERAL' : catRaw;
+      agrupados.putIfAbsent(cat, () => []).add(item);
+      _expandidas.putIfAbsent(cat, () => true);
     }
-    _sincronizarOrdemCategorias(agrupados.keys);
-    final categorias = List<String>.from(_ordemCategorias);
+
+    _ordemCats.removeWhere((c) => !agrupados.containsKey(c));
+    for (final c in agrupados.keys) {
+      if (!_ordemCats.contains(c)) _ordemCats.add(c);
+    }
 
     return Column(
       children: [
-        _construirCabecalhoEntradas(
-          branco,
-          cinzaClaro,
-          cinzaBorda,
-          cinzaTexto,
-          vermelho,
-        ),
-        const Divider(height: 1, color: cinzaBorda),
+        _cabecalho(),
+        const Divider(height: 1, color: _cinzaBorda),
         Expanded(
-          child: categorias.isEmpty
+          child: _ordemCats.isEmpty
               ? const Center(
                   child: Text(
                     'Nenhum item na lista.\nAdicione pelo campo itens.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: cinzaTexto),
+                    style: TextStyle(color: _cinzaTexto),
                   ),
                 )
               : ReorderableListView.builder(
@@ -553,26 +487,17 @@ class _MenuListasState extends State<MenuListas> {
                     vertical: 4,
                   ),
                   buildDefaultDragHandles: false,
-                  itemCount: categorias.length,
+                  itemCount: _ordemCats.length,
                   onReorder: (oldIndex, newIndex) {
                     setState(() {
                       if (newIndex > oldIndex) newIndex -= 1;
-                      final movida = _ordemCategorias.removeAt(oldIndex);
-                      _ordemCategorias.insert(newIndex, movida);
+                      final movida = _ordemCats.removeAt(oldIndex);
+                      _ordemCats.insert(newIndex, movida);
                     });
                   },
-                  itemBuilder: (context, index) {
-                    final cat = categorias[index];
-                    return _construirBlocoCategoria(
-                      context,
-                      index,
-                      cat,
-                      agrupados[cat]!,
-                      cinzaClaro,
-                      cinzaBorda,
-                      cinzaTexto,
-                      vermelho,
-                    );
+                  itemBuilder: (_, index) {
+                    final cat = _ordemCats[index];
+                    return _blocoCategoria(index, cat, agrupados[cat]!);
                   },
                 ),
         ),
