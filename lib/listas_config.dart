@@ -72,17 +72,25 @@ class ListasConfig {
       req.setRequestHeader(chave, valor);
     });
 
-    req.onLoadEnd.listen((_) {
-      if (!completer.isCompleted) {
-        completer.complete((req.status, req.responseText));
-      }
-    });
+    req.addEventListener(
+      'loadend',
+      ((web.Event _) {
+        if (!completer.isCompleted) {
+          completer.complete((req.status, req.responseText));
+        }
+      }).toJS,
+    );
 
-    req.onError.listen((_) {
-      if (!completer.isCompleted) {
-        completer.completeError(Exception('Falha de rede ao conectar ao GitHub.'));
-      }
-    });
+    req.addEventListener(
+      'error',
+      ((web.Event _) {
+        if (!completer.isCompleted) {
+          completer.completeError(
+            Exception('Falha de rede ao conectar ao GitHub.'),
+          );
+        }
+      }).toJS,
+    );
 
     if (corpo != null) {
       req.send(corpo.toJS);
