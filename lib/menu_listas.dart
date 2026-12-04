@@ -426,9 +426,11 @@ class _MenuListasState extends State<MenuListas> {
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Text(
                             '$cat (${listaCat.length})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
-                              fontSize: 15,
+                              fontSize: 24,
                               letterSpacing: 0.3,
                             ),
                           ),
