@@ -179,8 +179,8 @@ class _MenuListasState extends State<MenuListas> {
       filled: true,
       fillColor: cinzaClaro,
       contentPadding: EdgeInsets.symmetric(
-        horizontal: dense ? 12 : 14,
-        vertical: dense ? 10 : 12,
+        horizontal: dense ? 10 : 12,
+        vertical: dense ? 8 : 10,
       ),
       border: bordaNormal,
       enabledBorder: bordaNormal,
@@ -200,26 +200,310 @@ class _MenuListasState extends State<MenuListas> {
   ) {
     if (opcoes.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 34,
+      height: 30,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: opcoes.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
         itemBuilder: (context, i) {
           final texto = opcoes[i];
           return ActionChip(
             label: Text(
               texto,
-              style: TextStyle(fontSize: 12, color: cinzaTexto),
+              style: TextStyle(fontSize: 11, color: cinzaTexto),
             ),
             backgroundColor: cinzaClaro,
             side: BorderSide(color: cinzaBorda),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            visualDensity: VisualDensity.compact,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             onPressed: () => aoSelecionar(texto),
           );
         },
       ),
+    );
+  }
+
+  Widget _construirCabecalhoEntradas(
+    Color branco,
+    Color cinzaClaro,
+    Color cinzaBorda,
+    Color cinzaTexto,
+    Color vermelho,
+  ) {
+    return Container(
+      color: branco,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _controladorItens,
+                  focusNode: _focoCampoItens,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _enviarItem(),
+                  decoration: _decoracao(
+                    'Itens',
+                    cinzaClaro,
+                    cinzaBorda,
+                    vermelho,
+                    hint: 'Digite ou dite um item...',
+                    dense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton.outlined(
+                onPressed: _acionarMicrofone,
+                tooltip: 'Adicionar por microfone',
+                style: IconButton.styleFrom(
+                  side: BorderSide(color: cinzaBorda),
+                  backgroundColor: cinzaClaro,
+                  foregroundColor: vermelho,
+                  minimumSize: const Size(42, 42),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                icon: const Icon(Icons.mic, size: 20),
+              ),
+              const SizedBox(width: 6),
+              FilledButton(
+                onPressed: _enviarItem,
+                style: FilledButton.styleFrom(
+                  backgroundColor: vermelho,
+                  foregroundColor: branco,
+                  minimumSize: const Size(42, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Icon(Icons.add, size: 20),
+              ),
+            ],
+          ),
+          if (_historicoItens.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            _barraHistorico(
+              _historicoItens,
+              (val) {
+                setState(() {
+                  _controladorItens.text = val;
+                  _controladorItens.selection = TextSelection.fromPosition(
+                    TextPosition(offset: val.length),
+                  );
+                });
+              },
+              cinzaClaro,
+              cinzaBorda,
+              cinzaTexto,
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _controladorCategoria,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: _decoracao(
+                    'Categoria',
+                    cinzaClaro,
+                    cinzaBorda,
+                    vermelho,
+                    hint: 'GERAL',
+                    dense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 96,
+                child: DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  value: widget.tiposQuantidade.contains(widget.tipoSelecionado)
+                      ? widget.tipoSelecionado
+                      : widget.tiposQuantidade.first,
+                  decoration: _decoracao(
+                    'Tipo',
+                    cinzaClaro,
+                    cinzaBorda,
+                    vermelho,
+                    dense: true,
+                  ),
+                  items: widget.tiposQuantidade
+                      .map(
+                        (t) => DropdownMenuItem(
+                          value: t,
+                          child: Text(
+                            t,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) widget.aoMudarTipo(v);
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          _barraHistorico(
+            _historicoCategorias,
+            (val) {
+              final maiusculo = val.toUpperCase();
+              setState(() {
+                _controladorCategoria.text = maiusculo;
+                _controladorCategoria.selection = TextSelection.fromPosition(
+                  TextPosition(offset: maiusculo.length),
+                );
+              });
+            },
+            cinzaClaro,
+            cinzaBorda,
+            cinzaTexto,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirBlocoCategoria(
+    BuildContext context,
+    int index,
+    String cat,
+    List<Itens> listaCat,
+    Color cinzaClaro,
+    Color cinzaBorda,
+    Color cinzaTexto,
+    Color vermelho,
+  ) {
+    final expandida = _categoriasExpandidas[cat] ?? true;
+
+    return DragTarget<Itens>(
+      key: ValueKey('drag_cat_$cat'),
+      onWillAccept: (item) =>
+          item != null && item.categoria.trim().toUpperCase() != cat,
+      onAccept: (item) {
+        setState(() => _categoriasExpandidas[cat] = true);
+        widget.aoMoverItemCategoria(item, cat);
+      },
+      builder: (context, candidateData, _) {
+        final emHover = candidateData.isNotEmpty;
+        return Container(
+          color: emHover ? vermelho.withOpacity(0.06) : Colors.transparent,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    ReorderableDragStartListener(
+                      index: index,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Icon(
+                          Icons.drag_indicator,
+                          size: 18,
+                          color: cinzaTexto,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => setState(
+                          () => _categoriasExpandidas[cat] = !expandida,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Text(
+                            '$cat (${listaCat.length})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => _editarCategoria(cat),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      tooltip: 'Editar categoria',
+                      icon: Icon(Icons.edit, size: 17, color: cinzaTexto),
+                    ),
+                    IconButton(
+                      onPressed: () => setState(
+                        () => _categoriasExpandidas[cat] = !expandida,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      icon: Icon(
+                        expandida ? Icons.expand_less : Icons.expand_more,
+                        size: 20,
+                        color: expandida ? vermelho : cinzaTexto,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (expandida)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Column(
+                    children: listaCat.map((item) {
+                      final card = CardItemLista(
+                        item: item,
+                        corFundo: cinzaClaro,
+                        corTextoSecundario: cinzaTexto,
+                        corDestaque: vermelho,
+                        aoDiminuir: () => widget.aoAlterarQuantidade(item, -1),
+                        aoAumentar: () => widget.aoAlterarQuantidade(item, 1),
+                        aoEditar: () => _editarItem(item),
+                        aoRemover: () => widget.aoRemoverItem(item),
+                      );
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: LongPressDraggable<Itens>(
+                          data: item,
+                          feedback: Material(
+                            elevation: 4,
+                            borderRadius: BorderRadius.circular(8),
+                            child: SizedBox(width: 280, child: card),
+                          ),
+                          childWhenDragging: Opacity(
+                            opacity: 0.4,
+                            child: card,
+                          ),
+                          child: card,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              Divider(height: 1, color: cinzaBorda),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -244,146 +528,12 @@ class _MenuListasState extends State<MenuListas> {
 
     return Column(
       children: [
-        Container(
-          color: branco,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _controladorItens,
-                      focusNode: _focoCampoItens,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _enviarItem(),
-                      decoration: _decoracao(
-                        'Itens',
-                        cinzaClaro,
-                        cinzaBorda,
-                        vermelho,
-                        hint: 'Digite ou dite um item...',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  IconButton.outlined(
-                    onPressed: _acionarMicrofone,
-                    tooltip: 'Adicionar por microfone',
-                    style: IconButton.styleFrom(
-                      side: const BorderSide(color: cinzaBorda),
-                      backgroundColor: cinzaClaro,
-                      foregroundColor: vermelho,
-                      minimumSize: const Size(48, 48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    icon: const Icon(Icons.mic),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _enviarItem,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: vermelho,
-                      foregroundColor: branco,
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: const Icon(Icons.add),
-                  ),
-                ],
-              ),
-              if (_historicoItens.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _barraHistorico(
-                  _historicoItens,
-                  (val) {
-                    setState(() {
-                      _controladorItens.text = val;
-                      _controladorItens.selection = TextSelection.fromPosition(
-                        TextPosition(offset: val.length),
-                      );
-                    });
-                  },
-                  cinzaClaro,
-                  cinzaBorda,
-                  cinzaTexto,
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _controladorCategoria,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: _decoracao(
-                        'Categoria',
-                        cinzaClaro,
-                        cinzaBorda,
-                        vermelho,
-                        hint: 'GERAL',
-                        dense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 104,
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      value: widget.tiposQuantidade.contains(widget.tipoSelecionado)
-                          ? widget.tipoSelecionado
-                          : widget.tiposQuantidade.first,
-                      decoration: _decoracao(
-                        'Tipo',
-                        cinzaClaro,
-                        cinzaBorda,
-                        vermelho,
-                        dense: true,
-                      ),
-                      items: widget.tiposQuantidade
-                          .map(
-                            (t) => DropdownMenuItem(
-                              value: t,
-                              child: Text(
-                                t,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) widget.aoMudarTipo(v);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _barraHistorico(
-                _historicoCategorias,
-                (val) {
-                  final maiusculo = val.toUpperCase();
-                  setState(() {
-                    _controladorCategoria.text = maiusculo;
-                    _controladorCategoria.selection = TextSelection.fromPosition(
-                      TextPosition(offset: maiusculo.length),
-                    );
-                  });
-                },
-                cinzaClaro,
-                cinzaBorda,
-                cinzaTexto,
-              ),
-            ],
-          ),
+        _construirCabecalhoEntradas(
+          branco,
+          cinzaClaro,
+          cinzaBorda,
+          cinzaTexto,
+          vermelho,
         ),
         const Divider(height: 1, color: cinzaBorda),
         Expanded(
@@ -396,7 +546,10 @@ class _MenuListasState extends State<MenuListas> {
                   ),
                 )
               : ReorderableListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   buildDefaultDragHandles: false,
                   itemCount: categorias.length,
                   onReorder: (oldIndex, newIndex) {
@@ -408,105 +561,20 @@ class _MenuListasState extends State<MenuListas> {
                   },
                   itemBuilder: (context, index) {
                     final cat = categorias[index];
-                    final listaCat = agrupados[cat]!;
-                    final expandida = _categoriasExpandidas[cat] ?? true;
-
-                    return DragTarget<Itens>(
-                      key: ValueKey('drag_cat_$cat'),
-                      onWillAccept: (item) =>
-                          item != null &&
-                          item.categoria.trim().toUpperCase() != cat,
-                      onAccept: (item) {
-                        setState(() => _categoriasExpandidas[cat] = true);
-                        widget.aoMoverItemCategoria(item, cat);
-                      },
-                      builder: (context, candidateData, _) {
-                        final emHover = candidateData.isNotEmpty;
-                        return Container(
-                          color: emHover ? vermelho.withOpacity(0.06) : Colors.transparent,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                child: Row(
-                                  children: [
-                                    ReorderableDragStartListener(
-                                      index: index,
-                                      child: const Padding(
-                                        padding: EdgeInsets.only(right: 10),
-                                        child: Icon(
-                                          Icons.drag_indicator,
-                                          size: 20,
-                                          color: cinzaTexto,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: InkWell(
-                                        onTap: () => setState(
-                                          () => _categoriasExpandidas[cat] = !expandida,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 4),
-                                          child: Text(
-                                            '$cat (${listaCat.length})',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 17,
-                                              letterSpacing: 0.4,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    IconButton(
-                                      onPressed: () => _editarCategoria(cat),
-                                      visualDensity: VisualDensity.compact,
-                                      tooltip: 'Editar categoria',
-                                      icon: const Icon(Icons.edit, size: 18),
-                                      color: cinzaTexto,
-                                    ),
-                                    IconButton(
-                                      onPressed: () => setState(
-                                        () => _categoriasExpandidas[cat] = !expandida,
-                                      ),
-                                      visualDensity: VisualDensity.compact,
-                                      icon: Icon(
-                                        expandida
-                                            ? Icons.expand_less
-                                            : Icons.expand_more,
-                                        size: 22,
-                                        color: expandida ? vermelho : cinzaTexto,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (expandida)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: Column(
-                                    children: listaCat.map((item) {
-                                      final card = CardItemLista(
-                                        item: item,
-                                        corFundo: cinzaClaro,
-                                        corTextoSecundario: cinzaTexto,
-                                        corDestaque: vermelho,
-                                        aoDiminuir: () =>
-                                            widget.aoAlterarQuantidade(item, -1),
-                                        aoAumentar: () =>
-                                            widget.aoAlterarQuantidade(item, 1),
-                                        aoEditar: () => _editarItem(item),
-                                        aoRemover: () => widget.aoRemoverItem(item),
-                                      );
-                                      return Padding(
-                                        padding: const EdgeInsets.only(bottom: 12),
-                                        child: LongPressDraggable<Itens>(
-                                          data: item,
-                                          feedback: Material(
-                                            elevation: 4,
-                                            borderRadius: BorderRadius.circular(8),
-                                            child: SizedBox(width: 280, child: card),
-                                          ),
-                                          childWhenDrag
+                    return _construirBlocoCategoria(
+                      context,
+                      index,
+                      cat,
+                      agrupados[cat]!,
+                      cinzaClaro,
+                      cinzaBorda,
+                      cinzaTexto,
+                      vermelho,
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
