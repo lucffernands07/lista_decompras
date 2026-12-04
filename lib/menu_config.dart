@@ -77,10 +77,8 @@ class _MenuConfigState extends State<MenuConfig> {
   Future<void> _abrirDialogoJson() async {
     const tokenBuild = String.fromEnvironment('TOKEN_LISTA_DECOMPRAS');
     final tokenSalvo = ListasConfig.obterTokenGitHub().trim();
+    final token = tokenSalvo.isNotEmpty ? tokenSalvo : tokenBuild.trim();
     final ctrlJson = TextEditingController();
-    final ctrlToken = TextEditingController(
-      text: tokenSalvo.isNotEmpty ? tokenSalvo : tokenBuild,
-    );
     String? erro;
 
     await showDialog<void>(
@@ -88,31 +86,13 @@ class _MenuConfigState extends State<MenuConfig> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
           title: const Text('ENVIAR JSON'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: ctrlJson,
-                  maxLines: 7,
-                  decoration: InputDecoration(
-                    labelText: 'JSON DA LISTA',
-                    errorText: erro,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: ctrlToken,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'TOKEN GITHUB (github_pat_...)',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-              ],
+          content: TextField(
+            controller: ctrlJson,
+            maxLines: 7,
+            decoration: InputDecoration(
+              labelText: 'JSON DA LISTA',
+              errorText: erro,
+              border: const OutlineInputBorder(),
             ),
           ),
           actions: [
@@ -135,14 +115,11 @@ class _MenuConfigState extends State<MenuConfig> {
                   return;
                 }
 
-                final token = ctrlToken.text.trim().isNotEmpty
-                    ? ctrlToken.text.trim()
-                    : tokenBuild.trim();
-                if (token.isNotEmpty) ListasConfig.salvarTokenGitHub(token);
                 if (token.isEmpty) {
-                  setDialog(() => erro = 'Informe o token do GitHub.');
+                  setDialog(() => erro = 'Token do GitHub não configurado.');
                   return;
                 }
+                ListasConfig.salvarTokenGitHub(token);
 
                 final importado = ListasConfig.montarListaDeJson(
                   dados,
@@ -189,7 +166,6 @@ class _MenuConfigState extends State<MenuConfig> {
       ),
     );
     ctrlJson.dispose();
-    ctrlToken.dispose();
   }
 
   Widget _topico({
