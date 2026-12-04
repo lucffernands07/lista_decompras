@@ -430,7 +430,7 @@ class _MenuListasState extends State<MenuListas> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
-                              fontSize: 24,
+                              fontSize: 28,
                               letterSpacing: 0.3,
                             ),
                           ),
