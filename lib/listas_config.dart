@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:js_interop';
 import 'package:flutter/material.dart';
 import 'package:web/web.dart' as web;
 import 'itens.dart';
@@ -84,7 +85,7 @@ class ListasConfig {
     });
 
     if (corpo != null) {
-      req.send(corpo);
+      req.send(corpo.toJS);
     } else {
       req.send();
     }
