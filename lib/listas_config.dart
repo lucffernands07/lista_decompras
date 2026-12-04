@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:web/web.dart' as web;
 import 'itens.dart';
 
 class ResultadoImportacaoJson {
@@ -14,6 +17,103 @@ class ResultadoImportacaoJson {
 }
 
 class ListasConfig {
+  static const _chaveToken = 'github_token_lista_compras';
+
+  static String obterTokenGitHub() {
+    return web.window.localStorage.getItem(_chaveToken) ?? '';
+  }
+
+  static void salvarTokenGitHub(String token) {
+    final limpo = token.trim();
+    if (limpo.isEmpty) {
+      web.window.localStorage.removeItem(_chaveToken);
+    } else {
+      web.window.localStorage.setItem(_chaveToken, limpo);
+    }
+  }
+
+  static Map<String, dynamic> exportarParaJson({
+    required String nomeLista,
+    required List<Itens> itens,
+  }) {
+    final Map<String, List>> categorias = {};
+
+    for (final item in itens) {
+      final catLimpa = item.categoria.trim();
+      final cat = catLimpa.isEmpty ? 'GERAL' : catLimpa;
+      final qtd = item.quantidade == item.quantidade.roundToDouble()
+          ? item.quantidade.toInt()
+          : item.quantidade;
+
+      categorias.putIfAbsent(cat, () => []).add({
+        'nome': item.nome,
+        'quantidade': qtd,
+        'tipo': item.tipoQuantidade,
+      });
+    }
+
+    return {
+      'nomeLista': nomeLista,
+      'categorias': categorias,
+    };
+  }
+
+  static Future<void> salvarNoGitHub({
+    required String dono,
+    required String repositorio,
+    required String caminhoArquivo,
+    required String nomeLista,
+    required List<Itens> itens,
+    String branch = 'main',
+    String mensagemCommit = 'Atualiza lista via app',
+  }) async {
+    final token = obterTokenGitHub();
+    if (token.isEmpty) {
+      throw Exception('Configure o token do GitHub antes de salvar.');
+    }
+
+    final uri = Uri.parse(
+      'https://api.github.com/repos/$dono/$repositorio/contents/$caminhoArquivo',
+    );
+    final headers = {
+      'Authorization': 'Bearer $token',
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json',
+    };
+
+    String? shaAtual;
+    final getResp = await http.get(
+      Uri.parse('${uri.toString()}?ref=$branch'),
+      headers: headers,
+    );
+    if (getResp.statusCode == 200) {
+      final dados = jsonDecode(getResp.body) as Map<String, dynamic>;
+      shaAtual = dados['sha'] as String?;
+    } else if (getResp.statusCode != 404) {
+      throw Exception('Erro ao consultar arquivo (${getResp.statusCode}).');
+    }
+
+    final payload = exportarParaJson(nomeLista: nomeLista, itens: itens);
+    final jsonFormatado = const JsonEncoder.withIndent('  ').convert(payload);
+    final base64Conteudo = base64Encode(utf8.encode(jsonFormatado));
+
+    final putResp = await http.put(
+      uri,
+      headers: headers,
+      body: jsonEncode({
+        'message': mensagemCommit,
+        'content': base64Conteudo,
+        'branch': branch,
+        if (shaAtual != null) 'sha': shaAtual,
+      }),
+    );
+
+    if (putResp.statusCode != 200 && putResp.statusCode != 201) {
+      throw Exception('Erro ao salvar no GitHub (${putResp.statusCode}).');
+    }
+  }
+
   static ResultadoImportacaoJson? montarListaDeJson(
     Map<String, dynamic> dados,
     List<String> tiposAtuais,
