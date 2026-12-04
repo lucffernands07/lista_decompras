@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'dialogo_edit.dart';
 import 'itens.dart';
+import 'listas_config.dart';
 
 typedef ImportarJsonCallback = void Function(Map<String, dynamic> dados);
 
@@ -45,61 +46,68 @@ class MenuConfig extends StatefulWidget {
 }
 
 class _MenuConfigState extends State<MenuConfig> {
-  final TextEditingController _controladorNovaCategoria = TextEditingController();
-  final TextEditingController _controladorNovoItem = TextEditingController();
-  final TextEditingController _controladorCatNovoItem = TextEditingController();
-  final Map<String, bool> _topicosAbertos = {
+  final _ctrlCat = TextEditingController();
+  final _ctrlItem = TextEditingController();
+  final _ctrlCatItem = TextEditingController();
+  final Map<String, bool> _abertos = {
     'aparencia': false,
     'tipos': false,
     'categorias': false,
     'itens': false,
   };
-  String _tipoNovoItem = '';
+  String _tipoNovoItem = 'UN';
+  bool _enviando = false;
 
   @override
   void initState() {
     super.initState();
-    _tipoNovoItem = widget.tiposQuantidade.isNotEmpty
-        ? widget.tiposQuantidade.first
-        : 'UN';
+    if (widget.tiposQuantidade.isNotEmpty) {
+      _tipoNovoItem = widget.tiposQuantidade.first;
+    }
   }
 
   @override
   void dispose() {
-    _controladorNovaCategoria.dispose();
-    _controladorNovoItem.dispose();
-    _controladorCatNovoItem.dispose();
+    _ctrlCat.dispose();
+    _ctrlItem.dispose();
+    _ctrlCatItem.dispose();
     super.dispose();
   }
 
   Future<void> _abrirDialogoJson() async {
-    final controladorJson = TextEditingController();
-    String? erroJson;
+    final ctrlJson = TextEditingController();
+    final ctrlToken = TextEditingController(
+      text: ListasConfig.obterTokenGitHub(),
+    );
+    String? erro;
 
     await showDialog<void>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
           title: const Text('ENVIAR JSON'),
-          content: SizedBox(
-            width: double.maxFinite,
+          content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'JSON COM NOME DA LISTA, CATEGORIAS, ITENS E QUANTIDADES:',
-                  style: TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 8),
                 TextField(
-                  controller: controladorJson,
-                  maxLines: 8,
+                  controller: ctrlJson,
+                  maxLines: 7,
                   decoration: InputDecoration(
-                    hintText:
-                        '{"nomeLista":"Compras da Semana","categorias":{"MISTURA":[{"nome":"ovo","quantidade":1,"tipo":"KG"}]}}',
-                    errorText: erroJson,
+                    labelText: 'JSON DA LISTA',
+                    errorText: erro,
                     border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: ctrlToken,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'TOKEN GITHUB (github_pat_...)',
+                    border: OutlineInputBorder(),
+                    isDense: true,
                   ),
                 ),
               ],
@@ -107,25 +115,67 @@ class _MenuConfigState extends State<MenuConfig> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('CANCELAR'),
             ),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
+                Map<String, dynamic> dados;
                 try {
-                  final decoded = jsonDecode(controladorJson.text.trim());
-                  if (decoded is! Map<String, dynamic>) {
-                    setDialogState(() {
-                      erroJson = 'O JSON precisa ser um objeto válido.';
-                    });
+                  final raw = jsonDecode(ctrlJson.text.trim());
+                  if (raw is! Map<String, dynamic>) {
+                    setDialog(() => erro = 'Use um objeto JSON válido.');
                     return;
                   }
-                  Navigator.of(context).pop();
-                  widget.aoImportarJson(decoded);
+                  dados = raw;
                 } catch (_) {
-                  setDialogState(() {
-                    erroJson = 'JSON inválido. Verifique aspas e chaves.';
-                  });
+                  setDialog(() => erro = 'JSON inválido.');
+                  return;
+                }
+
+                final token = ctrlToken.text.trim();
+                if (token.isNotEmpty) ListasConfig.salvarTokenGitHub(token);
+                if (ListasConfig.obterTokenGitHub().trim().isEmpty) {
+                  setDialog(() => erro = 'Informe o token do GitHub.');
+                  return;
+                }
+
+                final importado = ListasConfig.montarListaDeJson(
+                  dados,
+                  widget.tiposQuantidade,
+                );
+                Navigator.of(ctx).pop();
+                widget.aoImportarJson(dados);
+
+                if (!mounted) return;
+                setState(() => _enviando = true);
+                try {
+                  await ListasConfig.salvarNoGitHub(
+                    dono: 'lucffernands07',
+                    repositorio: 'lista_decompras',
+                    caminhoArquivo: 'lista_compras.json',
+                    nomeLista: (importado?.nomeLista ?? 'Lista de compras'),
+                    itens: (importado?.itens.isNotEmpty ?? false)
+                        ? importado!.itens
+                        : widget.itens,
+                  );
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Lista aplicada e salva no GitHub.'),
+                    ),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception: ', ''),
+                      ),
+                    ),
+                  );
+                } finally {
+                  if (mounted) setState(() => _enviando = false);
                 }
               },
               child: const Text('CRIAR LISTA'),
@@ -134,40 +184,22 @@ class _MenuConfigState extends State<MenuConfig> {
         ),
       ),
     );
-    controladorJson.dispose();
+    ctrlJson.dispose();
+    ctrlToken.dispose();
   }
 
-  Future<void> _renomearCat(String atual) async {
-    final novo = await mostrarDialogoEditarCategoria(context, atual);
-    if (novo != null && novo.trim().isNotEmpty) {
-      widget.aoRenomearCategoria(atual, novo.trim().toUpperCase());
-    }
-  }
-
-  Future<void> _editarItemDialogo(Itens item) async {
-    final res = await mostrarDialogoEditarItem(
-      context,
-      item,
-      widget.tiposQuantidade,
-    );
-    if (res != null) {
-      widget.aoEditarItem(item, res.$1, res.$2);
-    }
-  }
-
-  Widget _construirTopico({
+  Widget _topico({
     required String chave,
     required IconData icone,
-    required String tituloMaiusculo,
+    required String titulo,
     required List<Widget> filhos,
   }) {
-    final aberto = _topicosAbertos[chave] ?? false;
-
+    final aberto = _abertos[chave] ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
-          onTap: () => setState(() => _topicosAbertos[chave] = !aberto),
+          onTap: () => setState(() => _abertos[chave] = !aberto),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 18),
             child: Row(
@@ -176,7 +208,7 @@ class _MenuConfigState extends State<MenuConfig> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    tituloMaiusculo.toUpperCase(),
+                    titulo,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -186,10 +218,7 @@ class _MenuConfigState extends State<MenuConfig> {
                     ),
                   ),
                 ),
-                Icon(
-                  aberto ? Icons.expand_less : Icons.expand_more,
-                  size: 24,
-                ),
+                Icon(aberto ? Icons.expand_less : Icons.expand_more, size: 24),
               ],
             ),
           ),
@@ -209,12 +238,12 @@ class _MenuConfigState extends State<MenuConfig> {
 
   @override
   Widget build(BuildContext context) {
-    final categorias = <String>{};
-    for (final item in widget.itens) {
-      final c = item.categoria.trim().toUpperCase();
-      if (c.isNotEmpty) categorias.add(c);
-    }
-    final listaCategorias = categorias.toList()..sort();
+    final categorias = <String>{
+      for (final i in widget.itens)
+        if (i.categoria.trim().isNotEmpty) i.categoria.trim().toUpperCase(),
+    }.toList()
+      ..sort();
+
     final tipoValido = widget.tiposQuantidade.contains(_tipoNovoItem)
         ? _tipoNovoItem
         : (widget.tiposQuantidade.isNotEmpty
@@ -224,10 +253,10 @@ class _MenuConfigState extends State<MenuConfig> {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       children: [
-        _construirTopico(
+        _topico(
           chave: 'aparencia',
           icone: Icons.contrast,
-          tituloMaiusculo: 'APARÊNCIA E CONTA',
+          titulo: 'APARÊNCIA E CONTA',
           filhos: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -250,9 +279,9 @@ class _MenuConfigState extends State<MenuConfig> {
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
-                  onPressed: _abrirDialogoJson,
+                  onPressed: _enviando ? null : _abrirDialogoJson,
                   icon: const Icon(Icons.data_object),
-                  label: const Text('ENVIAR JSON'),
+                  label: Text(_enviando ? 'ENVIANDO...' : 'ENVIAR JSON'),
                 ),
               ],
             ),
@@ -264,10 +293,10 @@ class _MenuConfigState extends State<MenuConfig> {
             ),
           ],
         ),
-        _construirTopico(
+        _topico(
           chave: 'tipos',
           icone: Icons.straighten,
-          tituloMaiusculo: 'TIPOS DE QUANTIDADE',
+          titulo: 'TIPOS DE QUANTIDADE',
           filhos: [
             Row(
               children: [
@@ -299,16 +328,16 @@ class _MenuConfigState extends State<MenuConfig> {
             ),
           ],
         ),
-        _construirTopico(
+        _topico(
           chave: 'categorias',
           icone: Icons.category_outlined,
-          tituloMaiusculo: 'EDITAR CATEGORIAS',
+          titulo: 'EDITAR CATEGORIAS',
           filhos: [
             Row(
               children: [
                 Expanded(
                   child: TextField(
-                    controller: _controladorNovaCategoria,
+                    controller: _ctrlCat,
                     textCapitalization: TextCapitalization.characters,
                     decoration: const InputDecoration(
                       labelText: 'NOVA CATEGORIA',
@@ -320,39 +349,47 @@ class _MenuConfigState extends State<MenuConfig> {
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: () {
-                    final cat = _controladorNovaCategoria.text.trim().toUpperCase();
+                    final cat = _ctrlCat.text.trim().toUpperCase();
                     if (cat.isEmpty) return;
                     widget.aoRenomearCategoria(cat, cat);
-                    _controladorNovaCategoria.clear();
+                    _ctrlCat.clear();
                   },
                   child: const Text('SALVAR'),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            ...listaCategorias.map(
+            ...categorias.map(
               (cat) => ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: Text(cat.toUpperCase()),
+                title: Text(cat),
                 trailing: IconButton(
                   icon: const Icon(Icons.edit, size: 18),
-                  onPressed: () => _renomearCat(cat),
+                  onPressed: () async {
+                    final novo = await mostrarDialogoEditarCategoria(
+                      context,
+                      cat,
+                    );
+                    if (novo != null && novo.trim().isNotEmpty) {
+                      widget.aoRenomearCategoria(cat, novo.trim().toUpperCase());
+                    }
+                  },
                 ),
               ),
             ),
           ],
         ),
-        _construirTopico(
+        _topico(
           chave: 'itens',
           icone: Icons.edit_note,
-          tituloMaiusculo: 'EDITAR ITENS',
+          titulo: 'EDITAR ITENS',
           filhos: [
             Row(
               children: [
                 Expanded(
                   child: TextField(
-                    controller: _controladorNovoItem,
+                    controller: _ctrlItem,
                     decoration: const InputDecoration(
                       labelText: 'NOME DO ITEM',
                       border: OutlineInputBorder(),
@@ -389,7 +426,7 @@ class _MenuConfigState extends State<MenuConfig> {
               children: [
                 Expanded(
                   child: TextField(
-                    controller: _controladorCatNovoItem,
+                    controller: _ctrlCatItem,
                     textCapitalization: TextCapitalization.characters,
                     decoration: const InputDecoration(
                       labelText: 'CATEGORIA DO ITEM',
@@ -402,9 +439,9 @@ class _MenuConfigState extends State<MenuConfig> {
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: () {
-                    final nome = _controladorNovoItem.text.trim();
+                    final nome = _ctrlItem.text.trim();
                     if (nome.isEmpty) return;
-                    final cat = _controladorCatNovoItem.text.trim().toUpperCase();
+                    final cat = _ctrlCatItem.text.trim().toUpperCase();
                     widget.aoEditarItem(
                       Itens(
                         id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -416,8 +453,8 @@ class _MenuConfigState extends State<MenuConfig> {
                       nome,
                       tipoValido,
                     );
-                    _controladorNovoItem.clear();
-                    _controladorCatNovoItem.clear();
+                    _ctrlItem.clear();
+                    _ctrlCatItem.clear();
                   },
                   child: const Text('ADICIONAR'),
                 ),
@@ -437,7 +474,16 @@ class _MenuConfigState extends State<MenuConfig> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.edit, size: 18),
-                      onPressed: () => _editarItemDialogo(item),
+                      onPressed: () async {
+                        final res = await mostrarDialogoEditarItem(
+                          context,
+                          item,
+                          widget.tiposQuantidade,
+                        );
+                        if (res != null) {
+                          widget.aoEditarItem(item, res.$1, res.$2);
+                        }
+                      },
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline, size: 18),
