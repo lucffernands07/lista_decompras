@@ -1,0 +1,573 @@
+{
+  "nomeLista": "Lista de compras",
+  "categorias": {
+    "💳 LIMITE VR": [
+      {
+        "nome": "saldo",
+        "quantidade": 1300,
+        "tipo": "UN"
+      }
+    ],
+    "🥩 MISTURA": [
+      {
+        "nome": "costela bovina",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "carne moída",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "pernil moído",
+        "quantidade": 1,
+        "tipo": "PCT"
+      },
+      {
+        "nome": "linguiça",
+        "quantidade": 1,
+        "tipo": "KG"
+      },
+      {
+        "nome": "bacon",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "calabresa",
+        "quantidade": 2,
+        "tipo": "UN"
+      },
+      {
+        "nome": "picanha suina temperada",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "lombo suina temperada",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "filé de frango sassami",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "bisteca copa lombo",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "bife (alcatra/contra)",
+        "quantidade": 1,
+        "tipo": "UN"
+      }
+    ],
+    "🥦 SACOLÃO": [
+      {
+        "nome": "cebola",
+        "quantidade": 3,
+        "tipo": "UN"
+      },
+      {
+        "nome": "tomate",
+        "quantidade": 4,
+        "tipo": "UN"
+      },
+      {
+        "nome": "tomatinho",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "abobrinha",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "alho",
+        "quantidade": 2,
+        "tipo": "UN"
+      },
+      {
+        "nome": "batata",
+        "quantidade": 12,
+        "tipo": "UN"
+      },
+      {
+        "nome": "vagem",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "quiabo",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "beterraba",
+        "quantidade": 4,
+        "tipo": "UN"
+      },
+      {
+        "nome": "inhame",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "gengibre",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "mandioca",
+        "quantidade": 500,
+        "tipo": "GR"
+      },
+      {
+        "nome": "mandioquinha",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "cheiro verde",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "alface",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "repolho",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "limão",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "laranja lima",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "manga",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "pêssego",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "banana",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "mamão",
+        "quantidade": 1,
+        "tipo": "UN"
+      }
+    ],
+    "🧀 FRIOS": [
+      {
+        "nome": "margarina",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "requeijão",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "mussarela",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "peito de peru",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "legumes congelado",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "yakult",
+        "quantidade": 4,
+        "tipo": "UN"
+      },
+      {
+        "nome": "poupa de frutas",
+        "quantidade": 1,
+        "tipo": "UN"
+      }
+    ],
+    "🧼 LIMPEZA": [
+      {
+        "nome": "luva grande",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "bombril",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "bucha",
+        "quantidade": 2,
+        "tipo": "UN"
+      },
+      {
+        "nome": "álcool",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "cheirinho",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "acetona",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "gilete",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "condicionador bebe",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "shampoo bebe",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "sabonete bebe",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "candida",
+        "quantidade": 1,
+        "tipo": "L"
+      },
+      {
+        "nome": "sabão líquido omu",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "detergente",
+        "quantidade": 2,
+        "tipo": "UN"
+      },
+      {
+        "nome": "amaciante",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "multi cloro",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "desinfetante",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "fralda",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "papel higiênico",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "adesivo sanitaria",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "escova de dente",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "creme dental",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "sabonete",
+        "quantidade": 2,
+        "tipo": "UN"
+      },
+      {
+        "nome": "lenço umedecido",
+        "quantidade": 2,
+        "tipo": "UN"
+      },
+      {
+        "nome": "algodão",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "listerine",
+        "quantidade": 1,
+        "tipo": "UN"
+      }
+    ],
+    "🫙 MERCEARIA": [
+      {
+        "nome": "arroz",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "leite diana",
+        "quantidade": 4,
+        "tipo": "UN"
+      },
+      {
+        "nome": "feijao",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "parafuso",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "molho sache",
+        "quantidade": 3,
+        "tipo": "PCT"
+      },
+      {
+        "nome": "molho extrato",
+        "quantidade": 2,
+        "tipo": "UN"
+      },
+      {
+        "nome": "molho pedaço",
+        "quantidade": 4,
+        "tipo": "UN"
+      },
+      {
+        "nome": "azeite",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "azeite composto",
+        "quantidade": 2,
+        "tipo": "UN"
+      },
+      {
+        "nome": "feijao branco/vermelho",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "feijao preto",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "champignon",
+        "quantidade": 1,
+        "tipo": "PCT"
+      },
+      {
+        "nome": "sazom",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "sal integral",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "açucar demerara",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "açúcar mascavo",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "ajinomoto",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "farofa",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "maisena",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "oleo",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "ervilha",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "suco concentrado",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "refrigerante",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "catchup",
+        "quantidade": 0.5,
+        "tipo": "UN"
+      },
+      {
+        "nome": "maionese",
+        "quantidade": 0.5,
+        "tipo": "UN"
+      },
+      {
+        "nome": "mostarda",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "capsula café",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "filtro café",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "creme de leite",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "chá",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "pipoca microondas",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "barbecue",
+        "quantidade": 1,
+        "tipo": "UN"
+      }
+    ],
+    "🌾 SEM GLÚTEN": [
+      {
+        "nome": "wrap",
+        "quantidade": 2,
+        "tipo": "PCT"
+      },
+      {
+        "nome": "miojo",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "bifum",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "biscoito polvilho",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "cuscuz",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "pão",
+        "quantidade": 1,
+        "tipo": "UN"
+      }
+    ],
+    "🍪 BISCOITOS": [
+      {
+        "nome": "bolacha agua/sal",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "club social",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "passatempo choco",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "pão de forma",
+        "quantidade": 1,
+        "tipo": "UN"
+      }
+    ],
+    "🐾 PETS": [
+      {
+        "nome": "patê/sache",
+        "quantidade": 1,
+        "tipo": "UN"
+      },
+      {
+        "nome": "areia",
+        "quantidade": 1,
+        "tipo": "UN"
+      }
+    ]
+  }
+}
