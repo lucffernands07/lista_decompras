@@ -33,7 +33,7 @@ jobs:
         run: flutter pub get
 
       - name: Compilar Flutter Web
-        run: flutter build web --release --base-href "/lista_decompras/"
+        run: flutter build web --release --base-href "/lista_decompras/" --dart-define=TOKEN_LISTA_DECOMPRAS=${{ secrets.TOKEN_LISTA_DECOMPRAS }}
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
