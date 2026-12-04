@@ -75,9 +75,11 @@ class _MenuConfigState extends State<MenuConfig> {
   }
 
   Future<void> _abrirDialogoJson() async {
+    const tokenBuild = String.fromEnvironment('TOKEN_LISTA_DECOMPRAS');
+    final tokenSalvo = ListasConfig.obterTokenGitHub().trim();
     final ctrlJson = TextEditingController();
     final ctrlToken = TextEditingController(
-      text: ListasConfig.obterTokenGitHub(),
+      text: tokenSalvo.isNotEmpty ? tokenSalvo : tokenBuild,
     );
     String? erro;
 
@@ -133,9 +135,11 @@ class _MenuConfigState extends State<MenuConfig> {
                   return;
                 }
 
-                final token = ctrlToken.text.trim();
+                final token = ctrlToken.text.trim().isNotEmpty
+                    ? ctrlToken.text.trim()
+                    : tokenBuild.trim();
                 if (token.isNotEmpty) ListasConfig.salvarTokenGitHub(token);
-                if (ListasConfig.obterTokenGitHub().trim().isEmpty) {
+                if (token.isEmpty) {
                   setDialog(() => erro = 'Informe o token do GitHub.');
                   return;
                 }
@@ -154,7 +158,7 @@ class _MenuConfigState extends State<MenuConfig> {
                     dono: 'lucffernands07',
                     repositorio: 'lista_decompras',
                     caminhoArquivo: 'lista_compras.json',
-                    nomeLista: (importado?.nomeLista ?? 'Lista de compras'),
+                    nomeLista: importado?.nomeLista ?? 'Lista de compras',
                     itens: (importado?.itens.isNotEmpty ?? false)
                         ? importado!.itens
                         : widget.itens,
