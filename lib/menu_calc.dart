@@ -12,6 +12,7 @@ class menu_calc extends StatefulWidget {
 class _menu_calcState extends State<menu_calc> {
   static const _chaveEstado = 'lista_decompras_calc_estado_v1';
   static const _chaveHistorico = 'lista_decompras_calc_historico_v1';
+  static const _operadores = ['+', '-', '*', '/'];
 
   final ScrollController _scrollExpr = ScrollController();
   String _expressao = '';
@@ -199,27 +200,36 @@ class _menu_calcState extends State<menu_calc> {
     return pilha.length == 1 ? pilha.first : null;
   }
 
-  void _atualizarPreview({bool registrarTotal = true}) {
-    final val = _avaliarExpressao(_expressao, ignorarOperadorFinal: true);
-    _resultado = val == null ? 'Erro' : _formatarNumero(val);
-    _salvarEstado(registrarTotal: registrarTotal);
-    _rolarParaFim();
-  }
-
   void _adicionarTexto(String texto) {
     setState(() {
       if (_expressao == 'Erro') _expressao = '';
-      _expressao += texto;
-      _atualizarPreview(registrarTotal: true);
+
+      final ehSinal = _operadores.contains(texto);
+      if (ehSinal && _expressao.isNotEmpty) {
+        final ultimo = _expressao[_expressao.length - 1];
+        if (_operadores.contains(ultimo)) {
+          _expressao = _expressao.substring(0, _expressao.length - 1) + texto;
+        } else {
+          _expressao += texto;
+        }
+        final val = _avaliarExpressao(_expressao, ignorarOperadorFinal: true);
+        _resultado = val == null ? 'Erro' : _formatarNumero(val);
+        _salvarEstado(registrarTotal: val != null);
+      } else {
+        _expressao += texto;
+        _salvarEstado(registrarTotal: false);
+      }
     });
+    _rolarParaFim();
   }
 
   void _apagarDigito() {
     if (_expressao.isEmpty) return;
     setState(() {
       _expressao = _expressao.substring(0, _expressao.length - 1);
-      _atualizarPreview(registrarTotal: true);
+      _salvarEstado(registrarTotal: false);
     });
+    _rolarParaFim();
   }
 
   void _limparTudo() {
@@ -306,7 +316,7 @@ class _menu_calcState extends State<menu_calc> {
     return Expanded(
       flex: flex,
       child: SizedBox(
-        height: 64,
+        height: 54,
         child: FilledButton(
           onPressed: aoTocar,
           style: FilledButton.styleFrom(
@@ -356,15 +366,15 @@ class _menu_calcState extends State<menu_calc> {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Column(
           children: [
             SizedBox(
-              height: 150,
+              height: 132,
               child: Container(
                 width: double.infinity,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 decoration: BoxDecoration(
                   color: corVisor,
                   borderRadius: BorderRadius.circular(24),
@@ -372,7 +382,7 @@ class _menu_calcState extends State<menu_calc> {
                 child: Column(
                   children: [
                     SizedBox(
-                      height: 54,
+                      height: 46,
                       width: double.infinity,
                       child: SingleChildScrollView(
                         controller: _scrollExpr,
@@ -423,7 +433,7 @@ class _menu_calcState extends State<menu_calc> {
                             textAlign: TextAlign.right,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 40,
+                              fontSize: 38,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -434,41 +444,41 @@ class _menu_calcState extends State<menu_calc> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             _linhaBotoes([
               _botao('C', fundo: corAcao, texto: corTextoAcao, aoTocar: _limparTudo),
               _botao('⌫', fundo: corAcao, texto: corTextoAcao, aoTocar: _apagarDigito),
               _botao('(', fundo: corParentese, texto: corTextoPar, aoTocar: () => _adicionarTexto('(')),
               _botao(')', fundo: corParentese, texto: corTextoPar, aoTocar: () => _adicionarTexto(')')),
             ]),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _linhaBotoes([
               _botao('7', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('7')),
               _botao('8', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('8')),
               _botao('9', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('9')),
               _botao('/', fundo: corOperador, texto: Colors.white, aoTocar: () => _adicionarTexto('/')),
             ]),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _linhaBotoes([
               _botao('4', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('4')),
               _botao('5', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('5')),
               _botao('6', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('6')),
               _botao('*', fundo: corOperador, texto: Colors.white, aoTocar: () => _adicionarTexto('*')),
             ]),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _linhaBotoes([
               _botao('1', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('1')),
               _botao('2', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('2')),
               _botao('3', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('3')),
               _botao('-', fundo: corOperador, texto: Colors.white, aoTocar: () => _adicionarTexto('-')),
             ]),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _linhaBotoes([
               _botao('0', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('0')),
               _botao('.', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('.')),
               _botao('=', fundo: corIgual, texto: Colors.white, aoTocar: _calcularIgual, flex: 2),
             ]),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _linhaBotoes([
               _botao('+', fundo: corMais, texto: Colors.white, aoTocar: () => _adicionarTexto('+')),
             ]),
