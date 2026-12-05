@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class menu_calc extends StatefulWidget {
   const menu_calc({super.key});
@@ -8,8 +10,73 @@ class menu_calc extends StatefulWidget {
 }
 
 class _menu_calcState extends State<menu_calc> {
+  static const _chaveEstado = 'lista_decompras_calc_estado_v1';
+  static const _chaveHistorico = 'lista_decompras_calc_historico_v1';
+
+  final ScrollController _scrollExpr = ScrollController();
   String _expressao = '';
   String _resultado = '0';
+  List<String> _historico = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarEstado();
+  }
+
+  @override
+  void dispose() {
+    _scrollExpr.dispose();
+    super.dispose();
+  }
+
+  Future<void> _carregarEstado() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hist = prefs.getStringList(_chaveHistorico) ?? const [];
+    final bruto = prefs.getString(_chaveEstado);
+    String expr = '';
+    String res = '0';
+    if (bruto != null && bruto.isNotEmpty) {
+      try {
+        final map = jsonDecode(bruto) as Map<String, dynamic>;
+        expr = (map['expressao'] as String?) ?? '';
+        res = (map['resultado'] as String?) ?? '0';
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _historico = hist.take(3).toList();
+      _expressao = expr;
+      _resultado = res;
+    });
+    _rolarParaFim();
+  }
+
+  Future<void> _salvarEstado({bool registrarTotal = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _chaveEstado,
+      jsonEncode({'expressao': _expressao, 'resultado': _resultado}),
+    );
+    if (registrarTotal &&
+        _resultado != 'Erro' &&
+        double.tryParse(_resultado) != null) {
+      final atualizado = [
+        _resultado,
+        ..._historico.where((v) => v != _resultado),
+      ].take(3).toList();
+      _historico = atualizado;
+      await prefs.setStringList(_chaveHistorico, atualizado);
+    }
+  }
+
+  void _rolarParaFim() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollExpr.hasClients) {
+        _scrollExpr.jumpTo(_scrollExpr.position.maxScrollExtent);
+      }
+    });
+  }
 
   String _formatarNumero(double valor) {
     if (valor.isNaN || valor.isInfinite) return 'Erro';
@@ -132,17 +199,18 @@ class _menu_calcState extends State<menu_calc> {
     return pilha.length == 1 ? pilha.first : null;
   }
 
-  void _atualizarPreview() {
+  void _atualizarPreview({bool registrarTotal = true}) {
     final val = _avaliarExpressao(_expressao, ignorarOperadorFinal: true);
     _resultado = val == null ? 'Erro' : _formatarNumero(val);
+    _salvarEstado(registrarTotal: registrarTotal);
+    _rolarParaFim();
   }
 
   void _adicionarTexto(String texto) {
     setState(() {
       if (_expressao == 'Erro') _expressao = '';
       _expressao += texto;
-      final val = _avaliarExpressao(_expressao, ignorarOperadorFinal: true);
-      _resultado = val == null ? 'Erro' : _formatarNumero(val);
+      _atualizarPreview(registrarTotal: true);
     });
   }
 
@@ -150,7 +218,7 @@ class _menu_calcState extends State<menu_calc> {
     if (_expressao.isEmpty) return;
     setState(() {
       _expressao = _expressao.substring(0, _expressao.length - 1);
-      _atualizarPreview();
+      _atualizarPreview(registrarTotal: true);
     });
   }
 
@@ -159,6 +227,7 @@ class _menu_calcState extends State<menu_calc> {
       _expressao = '';
       _resultado = '0';
     });
+    _salvarEstado(registrarTotal: false);
   }
 
   void _calcularIgual() {
@@ -173,6 +242,58 @@ class _menu_calcState extends State<menu_calc> {
         _expressao = formatado;
       }
     });
+    _salvarEstado(registrarTotal: val != null);
+    _rolarParaFim();
+  }
+
+  void _usarTotalDoHistorico(String valor) {
+    setState(() {
+      _expressao = _expressao.isEmpty || _expressao == 'Erro'
+          ? valor
+          : '$_expressao$valor';
+      _atualizarPreview(registrarTotal: false);
+    });
+  }
+
+  Future<void> _abrirHistorico() async {
+    final escolhido = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('HISTÓRICO DE TOTAIS'),
+        content: _historico.isEmpty
+            ? const Text('Nenhum total registrado ainda.')
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: _historico
+                    .map(
+                      (total) => ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          total,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        trailing: FilledButton.tonal(
+                          onPressed: () => Navigator.of(ctx).pop(total),
+                          child: const Text('USAR'),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('FECHAR'),
+          ),
+        ],
+      ),
+    );
+    if (escolhido != null) {
+      _usarTotalDoHistorico(escolhido);
+    }
   }
 
   Widget _botao(
@@ -241,33 +362,69 @@ class _menu_calcState extends State<menu_calc> {
               child: Container(
                 width: double.infinity,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 decoration: BoxDecoration(
                   color: corVisor,
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      _expressao.isEmpty ? ' ' : _expressao,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 20,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: _scrollExpr,
+                        alignment: Alignment.bottomRight,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            _expressao.isEmpty ? ' ' : _expressao,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              fontSize: 20,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _resultado,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 42,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: _abrirHistorico,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Histórico',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            _resultado,
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 42,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
