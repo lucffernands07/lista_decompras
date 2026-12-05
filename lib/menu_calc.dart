@@ -248,11 +248,11 @@ class _menu_calcState extends State<menu_calc> {
 
   void _usarTotalDoHistorico(String valor) {
     setState(() {
-      _expressao = _expressao.isEmpty || _expressao == 'Erro'
-          ? valor
-          : '$_expressao$valor';
-      _atualizarPreview(registrarTotal: false);
+      _expressao = valor;
+      _resultado = valor;
     });
+    _salvarEstado(registrarTotal: false);
+    _rolarParaFim();
   }
 
   Future<void> _abrirHistorico() async {
@@ -264,24 +264,24 @@ class _menu_calcState extends State<menu_calc> {
             ? const Text('Nenhum total registrado ainda.')
             : Column(
                 mainAxisSize: MainAxisSize.min,
-                children: _historico
-                    .map(
-                      (total) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          total,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        trailing: FilledButton.tonal(
-                          onPressed: () => Navigator.of(ctx).pop(total),
-                          child: const Text('USAR'),
+                children: [
+                  for (var i = 0; i < _historico.length; i++)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        _historico[i],
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    )
-                    .toList(),
+                      subtitle: i == 0 ? const Text('mais recente') : null,
+                      trailing: FilledButton.tonal(
+                        onPressed: () => Navigator.of(ctx).pop(_historico[i]),
+                        child: const Text('USAR'),
+                      ),
+                    ),
+                ],
               ),
         actions: [
           TextButton(
@@ -350,35 +350,39 @@ class _menu_calcState extends State<menu_calc> {
         escuro ? const Color(0xFF213A4A) : const Color(0xFFDDF1FF);
     final corTextoPar =
         escuro ? const Color(0xFF9CD7FF) : const Color(0xFF0B5A8A);
-    const corOperador = Color(0xFF2563EB);
-    const corIgual = Color(0xFF16A34A);
+    const corOperador = Color(0xFF111111);
+    const corIgual = Color(0xFF2563EB);
+    const corMais = Color(0xFF16A34A);
 
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           children: [
-            Expanded(
+            SizedBox(
+              height: 150,
               child: Container(
                 width: double.infinity,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 decoration: BoxDecoration(
                   color: corVisor,
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(
                   children: [
-                    Expanded(
+                    SizedBox(
+                      height: 54,
+                      width: double.infinity,
                       child: SingleChildScrollView(
                         controller: _scrollExpr,
                         child: Align(
-                          alignment: Alignment.bottomRight,
+                          alignment: Alignment.topRight,
                           child: Text(
                             _expressao.isEmpty ? ' ' : _expressao,
                             textAlign: TextAlign.right,
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 18,
                               color: Theme.of(context)
                                   .colorScheme
                                   .onSurfaceVariant,
@@ -387,7 +391,7 @@ class _menu_calcState extends State<menu_calc> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const Spacer(),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -395,6 +399,7 @@ class _menu_calcState extends State<menu_calc> {
                         TextButton(
                           onPressed: _abrirHistorico,
                           style: TextButton.styleFrom(
+                            foregroundColor: Colors.black,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
                               vertical: 4,
@@ -407,7 +412,7 @@ class _menu_calcState extends State<menu_calc> {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              decoration: TextDecoration.underline,
+                              color: Colors.black,
                             ),
                           ),
                         ),
@@ -418,7 +423,7 @@ class _menu_calcState extends State<menu_calc> {
                             textAlign: TextAlign.right,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 42,
+                              fontSize: 40,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -465,7 +470,7 @@ class _menu_calcState extends State<menu_calc> {
             ]),
             const SizedBox(height: 10),
             _linhaBotoes([
-              _botao('+', fundo: corOperador, texto: Colors.white, aoTocar: () => _adicionarTexto('+')),
+              _botao('+', fundo: corMais, texto: Colors.white, aoTocar: () => _adicionarTexto('+')),
             ]),
           ],
         ),
