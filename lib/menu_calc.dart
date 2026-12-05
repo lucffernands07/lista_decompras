@@ -23,9 +23,22 @@ class _menu_calcState extends State<menu_calc> {
         .replaceFirst(RegExp(r'\.$'), '');
   }
 
-  double? _avaliarExpressao(String expr) {
-    final limpa = expr.replaceAll(' ', '');
+  double? _avaliarExpressao(
+    String expr, {
+    bool ignorarOperadorFinal = false,
+  }) {
+    var limpa = expr.replaceAll(' ', '');
     if (limpa.isEmpty) return 0;
+
+    if (ignorarOperadorFinal) {
+      while (limpa.isNotEmpty &&
+          ['+', '-', '*', '/', '('].contains(limpa[limpa.length - 1])) {
+        limpa = limpa.substring(0, limpa.length - 1);
+      }
+      if (limpa.isEmpty) return 0;
+    } else if (['+', '-', '*', '/', '.'].contains(limpa[limpa.length - 1])) {
+      return null;
+    }
 
     final abertos = '('.allMatches(limpa).length;
     final fechados = ')'.allMatches(limpa).length;
@@ -120,7 +133,7 @@ class _menu_calcState extends State<menu_calc> {
   }
 
   void _atualizarPreview() {
-    final val = _avaliarExpressao(_expressao);
+    final val = _avaliarExpressao(_expressao, ignorarOperadorFinal: true);
     _resultado = val == null ? 'Erro' : _formatarNumero(val);
   }
 
@@ -128,7 +141,8 @@ class _menu_calcState extends State<menu_calc> {
     setState(() {
       if (_expressao == 'Erro') _expressao = '';
       _expressao += texto;
-      _atualizarPreview();
+      final val = _avaliarExpressao(_expressao, ignorarOperadorFinal: true);
+      _resultado = val == null ? 'Erro' : _formatarNumero(val);
     });
   }
 
@@ -149,7 +163,7 @@ class _menu_calcState extends State<menu_calc> {
 
   void _calcularIgual() {
     if (_expressao.isEmpty) return;
-    final val = _avaliarExpressao(_expressao);
+    final val = _avaliarExpressao(_expressao, ignorarOperadorFinal: false);
     setState(() {
       if (val == null) {
         _resultado = 'Erro';
