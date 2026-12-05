@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'itens.dart';
 import 'listas_config.dart';
+import 'menu_calc.dart';
 import 'menu_config.dart';
 import 'menu_listas.dart';
 
@@ -353,7 +354,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         aoMoverItemCategoria: _moverItemCategoria,
         aoEditarItem: _editarItem,
       ),
-      const Center(child: Text('Calculadora — próxima etapa')),
+      const menu_calc(),
       MenuConfig(
         tiposQuantidade: _tiposQuantidade,
         controladorNovoTipo: _controladorNovoTipo,
