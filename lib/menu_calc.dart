@@ -316,7 +316,7 @@ class _menu_calcState extends State<menu_calc> {
     return Expanded(
       flex: flex,
       child: SizedBox(
-        height: 54,
+        height: 58,
         child: FilledButton(
           onPressed: aoTocar,
           style: FilledButton.styleFrom(
@@ -369,39 +369,39 @@ class _menu_calcState extends State<menu_calc> {
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Column(
           children: [
-            SizedBox(
-              height: 132,
+            Expanded(
               child: Container(
                 width: double.infinity,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 decoration: BoxDecoration(
                   color: corVisor,
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(
                   children: [
-                    SizedBox(
-                      height: 46,
-                      width: double.infinity,
-                      child: SingleChildScrollView(
-                        controller: _scrollExpr,
-                        child: Align(
-                          alignment: Alignment.topRight,
-                          child: Text(
-                            _expressao.isEmpty ? ' ' : _expressao,
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              fontSize: 18,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
+                    Expanded(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: SingleChildScrollView(
+                          controller: _scrollExpr,
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: Text(
+                              _expressao.isEmpty ? ' ' : _expressao,
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                fontSize: 19,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -433,7 +433,7 @@ class _menu_calcState extends State<menu_calc> {
                             textAlign: TextAlign.right,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 38,
+                              fontSize: 40,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
