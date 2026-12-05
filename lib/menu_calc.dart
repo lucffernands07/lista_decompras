@@ -353,7 +353,7 @@ class _menu_calcState extends State<menu_calc> {
     final escuro = Theme.of(context).brightness == Brightness.dark;
     final corVisor = escuro ? const Color(0xFF1E222B) : const Color(0xFFF3F5F9);
     final corNumero = escuro ? const Color(0xFF2B303C) : const Color(0xFFE9EEF5);
-    const corBotaoC = Color(0xFF27272A);
+    const corBotaoC = Color(0xFFDC2626);
     const corTextoBotaoC = Colors.white;
     final corAcao = escuro ? const Color(0xFF4A252B) : const Color(0xFFFFE2E6);
     final corTextoAcao =
