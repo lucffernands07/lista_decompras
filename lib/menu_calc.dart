@@ -372,9 +372,8 @@ class _menu_calcState extends State<menu_calc> {
                     Expanded(
                       child: SingleChildScrollView(
                         controller: _scrollExpr,
-                        alignment: Alignment.bottomRight,
                         child: Align(
-                          alignment: Alignment.centerRight,
+                          alignment: Alignment.bottomRight,
                           child: Text(
                             _expressao.isEmpty ? ' ' : _expressao,
                             textAlign: TextAlign.right,
