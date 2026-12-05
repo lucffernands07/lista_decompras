@@ -1,481 +1,305 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'dialogo_edit.dart';
-import 'itens.dart';
-import 'listas_config.dart';
 
-typedef ImportarJsonCallback = void Function(Map<String, dynamic> dados);
-
-class MenuConfig extends StatefulWidget {
-  final List<String> tiposQuantidade;
-  final TextEditingController controladorNovoTipo;
-  final VoidCallback aoAdicionarTipo;
-  final List<Itens> itens;
-  final bool temaEscuro;
-  final ValueChanged<bool> aoMudarTema;
-  final VoidCallback aoForcarSincronizacao;
-  final ImportarJsonCallback aoImportarJson;
-  final void Function(String categoriaAntiga, String categoriaNova)
-      aoRenomearCategoria;
-  final void Function(
-    Itens item,
-    String novoNome,
-    String novoTipoQuantidade,
-  ) aoEditarItem;
-  final ValueChanged<Itens> aoRemoverItem;
-  final VoidCallback aoLogoff;
-
-  const MenuConfig({
-    super.key,
-    required this.tiposQuantidade,
-    required this.controladorNovoTipo,
-    required this.aoAdicionarTipo,
-    required this.itens,
-    required this.temaEscuro,
-    required this.aoMudarTema,
-    required this.aoForcarSincronizacao,
-    required this.aoImportarJson,
-    required this.aoRenomearCategoria,
-    required this.aoEditarItem,
-    required this.aoRemoverItem,
-    required this.aoLogoff,
-  });
+class menu_calc extends StatefulWidget {
+  const menu_calc({super.key});
 
   @override
-  State<MenuConfig> createState() => _MenuConfigState();
+  State<menu_calc> createState() => _menu_calcState();
 }
 
-class _MenuConfigState extends State<MenuConfig> {
-  final _ctrlCat = TextEditingController();
-  final _ctrlItem = TextEditingController();
-  final _ctrlCatItem = TextEditingController();
-  final Map<String, bool> _abertos = {
-    'aparencia': false,
-    'tipos': false,
-    'categorias': false,
-    'itens': false,
-  };
-  String _tipoNovoItem = 'UN';
-  bool _enviando = false;
+class _menu_calcState extends State<menu_calc> {
+  String _expressao = '';
+  String _resultado = '0';
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.tiposQuantidade.isNotEmpty) {
-      _tipoNovoItem = widget.tiposQuantidade.first;
+  String _formatarNumero(double valor) {
+    if (valor.isNaN || valor.isInfinite) return 'Erro';
+    final arredondado = double.parse(valor.toStringAsFixed(6));
+    if (arredondado == arredondado.roundToDouble()) {
+      return arredondado.toInt().toString();
     }
+    return arredondado
+        .toString()
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
   }
 
-  @override
-  void dispose() {
-    _ctrlCat.dispose();
-    _ctrlItem.dispose();
-    _ctrlCatItem.dispose();
-    super.dispose();
+  double? _avaliarExpressao(String expr) {
+    final limpa = expr.replaceAll(' ', '');
+    if (limpa.isEmpty) return 0;
+
+    final abertos = '('.allMatches(limpa).length;
+    final fechados = ')'.allMatches(limpa).length;
+    final balanceada =
+        fechados > abertos ? limpa : '$limpa${')' * (abertos - fechados)}';
+
+    final tokens = <String>[];
+    final buffer = StringBuffer();
+
+    for (var i = 0; i < balanceada.length; i++) {
+      final ch = balanceada[i];
+      final ehDigitoOuPonto = RegExp(r'[0-9.]').hasMatch(ch);
+      final ehMenosUnario = ch == '-' &&
+          (tokens.isEmpty ||
+              ['+', '-', '*', '/', '('].contains(tokens.last)) &&
+          buffer.isEmpty;
+
+      if (ehDigitoOuPonto || ehMenosUnario) {
+        buffer.write(ch);
+      } else {
+        if (buffer.isNotEmpty) {
+          tokens.add(buffer.toString());
+          buffer.clear();
+        }
+        if (ch == '(' &&
+            tokens.isNotEmpty &&
+            (double.tryParse(tokens.last) != null || tokens.last == ')')) {
+          tokens.add('*');
+        }
+        tokens.add(ch);
+      }
+    }
+    if (buffer.isNotEmpty) tokens.add(buffer.toString());
+    if (tokens.isEmpty) return 0;
+
+    final saida = <String>[];
+    final operadores = <String>[];
+    const precedencia = {'+': 1, '-': 1, '*': 2, '/': 2};
+
+    for (final t in tokens) {
+      if (double.tryParse(t) != null) {
+        saida.add(t);
+      } else if (t == '(') {
+        operadores.add(t);
+      } else if (t == ')') {
+        while (operadores.isNotEmpty && operadores.last != '(') {
+          saida.add(operadores.removeLast());
+        }
+        if (operadores.isEmpty) return null;
+        operadores.removeLast();
+      } else if (precedencia.containsKey(t)) {
+        while (operadores.isNotEmpty &&
+            precedencia.containsKey(operadores.last) &&
+            precedencia[operadores.last]! >= precedencia[t]!) {
+          saida.add(operadores.removeLast());
+        }
+        operadores.add(t);
+      } else {
+        return null;
+      }
+    }
+
+    while (operadores.isNotEmpty) {
+      final op = operadores.removeLast();
+      if (op == '(') return null;
+      saida.add(op);
+    }
+
+    final pilha = <double>[];
+    for (final item in saida) {
+      final num = double.tryParse(item);
+      if (num != null) {
+        pilha.add(num);
+      } else {
+        if (pilha.length < 2) return null;
+        final b = pilha.removeLast();
+        final a = pilha.removeLast();
+        if (item == '+') {
+          pilha.add(a + b);
+        } else if (item == '-') {
+          pilha.add(a - b);
+        } else if (item == '*') {
+          pilha.add(a * b);
+        } else if (item == '/') {
+          if (b == 0) return null;
+          pilha.add(a / b);
+        }
+      }
+    }
+
+    return pilha.length == 1 ? pilha.first : null;
   }
 
-  Future<void> _abrirDialogoJson() async {
-    const tokenBuild = String.fromEnvironment('TOKEN_LISTA_DECOMPRAS');
-    final tokenSalvo = ListasConfig.obterTokenGitHub().trim();
-    final token = tokenSalvo.isNotEmpty ? tokenSalvo : tokenBuild.trim();
-    final ctrlJson = TextEditingController();
-    String? erro;
+  void _atualizarPreview() {
+    final val = _avaliarExpressao(_expressao);
+    _resultado = val == null ? 'Erro' : _formatarNumero(val);
+  }
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialog) => AlertDialog(
-          title: const Text('ENVIAR JSON'),
-          content: TextField(
-            controller: ctrlJson,
-            maxLines: 7,
-            decoration: InputDecoration(
-              labelText: 'JSON DA LISTA',
-              errorText: erro,
-              border: const OutlineInputBorder(),
+  void _adicionarTexto(String texto) {
+    setState(() {
+      if (_expressao == 'Erro') _expressao = '';
+      _expressao += texto;
+      _atualizarPreview();
+    });
+  }
+
+  void _apagarDigito() {
+    if (_expressao.isEmpty) return;
+    setState(() {
+      _expressao = _expressao.substring(0, _expressao.length - 1);
+      _atualizarPreview();
+    });
+  }
+
+  void _limparTudo() {
+    setState(() {
+      _expressao = '';
+      _resultado = '0';
+    });
+  }
+
+  void _calcularIgual() {
+    if (_expressao.isEmpty) return;
+    final val = _avaliarExpressao(_expressao);
+    setState(() {
+      if (val == null) {
+        _resultado = 'Erro';
+      } else {
+        final formatado = _formatarNumero(val);
+        _resultado = formatado;
+        _expressao = formatado;
+      }
+    });
+  }
+
+  Widget _botao(
+    String rotulo, {
+    required Color fundo,
+    required Color texto,
+    required VoidCallback aoTocar,
+    int flex = 1,
+  }) {
+    return Expanded(
+      flex: flex,
+      child: SizedBox(
+        height: 64,
+        child: FilledButton(
+          onPressed: aoTocar,
+          style: FilledButton.styleFrom(
+            backgroundColor: fundo,
+            foregroundColor: texto,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            padding: EdgeInsets.zero,
+            textStyle: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('CANCELAR'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                Map<String, dynamic> dados;
-                try {
-                  final raw = jsonDecode(ctrlJson.text.trim());
-                  if (raw is! Map<String, dynamic>) {
-                    setDialog(() => erro = 'Use um objeto JSON válido.');
-                    return;
-                  }
-                  dados = raw;
-                } catch (_) {
-                  setDialog(() => erro = 'JSON inválido.');
-                  return;
-                }
-
-                if (token.isEmpty) {
-                  setDialog(() => erro = 'Token do GitHub não configurado.');
-                  return;
-                }
-                ListasConfig.salvarTokenGitHub(token);
-
-                final importado = ListasConfig.montarListaDeJson(
-                  dados,
-                  widget.tiposQuantidade,
-                );
-                Navigator.of(ctx).pop();
-                widget.aoImportarJson(dados);
-
-                if (!mounted) return;
-                setState(() => _enviando = true);
-                try {
-                  await ListasConfig.salvarNoGitHub(
-                    dono: 'lucffernands07',
-                    repositorio: 'lista_decompras',
-                    caminhoArquivo: 'lista_compras.json',
-                    nomeLista: importado?.nomeLista ?? 'Lista de compras',
-                    itens: (importado?.itens.isNotEmpty ?? false)
-                        ? importado!.itens
-                        : widget.itens,
-                  );
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Lista aplicada e salva no GitHub.'),
-                    ),
-                  );
-                } catch (e) {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        e.toString().replaceFirst('Exception: ', ''),
-                      ),
-                    ),
-                  );
-                } finally {
-                  if (mounted) setState(() => _enviando = false);
-                }
-              },
-              child: const Text('CRIAR LISTA'),
-            ),
-          ],
+          child: Text(rotulo),
         ),
       ),
     );
-    ctrlJson.dispose();
   }
 
-  Widget _topico({
-    required String chave,
-    required IconData icone,
-    required String titulo,
-    required List<Widget> filhos,
-  }) {
-    final aberto = _abertos[chave] ?? false;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _linhaBotoes(List<Widget> botoes) {
+    return Row(
       children: [
-        InkWell(
-          onTap: () => setState(() => _abertos[chave] = !aberto),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 18),
-            child: Row(
-              children: [
-                Icon(icone, size: 22),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    titulo,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-                Icon(aberto ? Icons.expand_less : Icons.expand_more, size: 24),
-              ],
-            ),
-          ),
-        ),
-        if (aberto)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: filhos,
-            ),
-          ),
-        const Divider(height: 1),
+        for (var i = 0; i < botoes.length; i++) ...[
+          botoes[i],
+          if (i < botoes.length - 1) const SizedBox(width: 10),
+        ],
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final categorias = <String>{
-      for (final i in widget.itens)
-        if (i.categoria.trim().isNotEmpty) i.categoria.trim().toUpperCase(),
-    }.toList()
-      ..sort();
+    final escuro = Theme.of(context).brightness == Brightness.dark;
+    final corVisor = escuro ? const Color(0xFF1E222B) : const Color(0xFFF3F5F9);
+    final corNumero = escuro ? const Color(0xFF2B303C) : const Color(0xFFE9EEF5);
+    final corAcao = escuro ? const Color(0xFF4A252B) : const Color(0xFFFFE2E6);
+    final corTextoAcao =
+        escuro ? const Color(0xFFFFB3BE) : const Color(0xFFB4233C);
+    final corParentese =
+        escuro ? const Color(0xFF213A4A) : const Color(0xFFDDF1FF);
+    final corTextoPar =
+        escuro ? const Color(0xFF9CD7FF) : const Color(0xFF0B5A8A);
+    const corOperador = Color(0xFF2563EB);
+    const corIgual = Color(0xFF16A34A);
 
-    final tipoValido = widget.tiposQuantidade.contains(_tipoNovoItem)
-        ? _tipoNovoItem
-        : (widget.tiposQuantidade.isNotEmpty
-            ? widget.tiposQuantidade.first
-            : 'UN');
-
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      children: [
-        _topico(
-          chave: 'aparencia',
-          icone: Icons.contrast,
-          titulo: 'APARÊNCIA E CONTA',
-          filhos: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('TEMA ESCURO'),
-              subtitle: Text(
-                widget.temaEscuro ? 'ATIVADO' : 'TEMA CLARO ATIVO',
-              ),
-              value: widget.temaEscuro,
-              onChanged: widget.aoMudarTema,
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: widget.aoForcarSincronizacao,
-                    icon: const Icon(Icons.sync),
-                    label: const Text('FORÇAR SINCRONIZAÇÃO'),
-                  ),
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                decoration: BoxDecoration(
+                  color: corVisor,
+                  borderRadius: BorderRadius.circular(24),
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: _enviando ? null : _abrirDialogoJson,
-                  icon: const Icon(Icons.data_object),
-                  label: Text(_enviando ? 'ENVIANDO...' : 'ENVIAR JSON'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: widget.aoLogoff,
-              icon: const Icon(Icons.logout),
-              label: const Text('LOGOFF'),
-            ),
-          ],
-        ),
-        _topico(
-          chave: 'tipos',
-          icone: Icons.straighten,
-          titulo: 'TIPOS DE QUANTIDADE',
-          filhos: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: widget.controladorNovoTipo,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'NOVO TIPO (EX: CX, PCT)',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: widget.aoAdicionarTipo,
-                  child: const Text('ADICIONAR'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: widget.tiposQuantidade
-                  .map((t) => Chip(label: Text(t.toUpperCase())))
-                  .toList(),
-            ),
-          ],
-        ),
-        _topico(
-          chave: 'categorias',
-          icone: Icons.category_outlined,
-          titulo: 'EDITAR CATEGORIAS',
-          filhos: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _ctrlCat,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'NOVA CATEGORIA',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () {
-                    final cat = _ctrlCat.text.trim().toUpperCase();
-                    if (cat.isEmpty) return;
-                    widget.aoRenomearCategoria(cat, cat);
-                    _ctrlCat.clear();
-                  },
-                  child: const Text('SALVAR'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ...categorias.map(
-              (cat) => ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(cat),
-                trailing: IconButton(
-                  icon: const Icon(Icons.edit, size: 18),
-                  onPressed: () async {
-                    final novo = await mostrarDialogoEditarCategoria(
-                      context,
-                      cat,
-                    );
-                    if (novo != null && novo.trim().isNotEmpty) {
-                      widget.aoRenomearCategoria(cat, novo.trim().toUpperCase());
-                    }
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
-        _topico(
-          chave: 'itens',
-          icone: Icons.edit_note,
-          titulo: 'EDITAR ITENS',
-          filhos: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _ctrlItem,
-                    decoration: const InputDecoration(
-                      labelText: 'NOME DO ITEM',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 96,
-                  child: DropdownButtonFormField<String>(
-                    value: tipoValido,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    items: widget.tiposQuantidade
-                        .map(
-                          (t) => DropdownMenuItem(
-                            value: t,
-                            child: Text(t.toUpperCase()),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setState(() => _tipoNovoItem = v);
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _ctrlCatItem,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'CATEGORIA DO ITEM',
-                      hintText: 'GERAL',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () {
-                    final nome = _ctrlItem.text.trim();
-                    if (nome.isEmpty) return;
-                    final cat = _ctrlCatItem.text.trim().toUpperCase();
-                    widget.aoEditarItem(
-                      Itens(
-                        id: DateTime.now().microsecondsSinceEpoch.toString(),
-                        nome: nome,
-                        categoria: cat.isEmpty ? 'GERAL' : cat,
-                        tipoQuantidade: tipoValido,
-                        quantidade: 1,
-                      ),
-                      nome,
-                      tipoValido,
-                    );
-                    _ctrlItem.clear();
-                    _ctrlCatItem.clear();
-                  },
-                  child: const Text('ADICIONAR'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ...widget.itens.map(
-              (item) => ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(item.nome.toUpperCase()),
-                subtitle: Text(
-                  '${item.categoria.toUpperCase()} • ${item.quantidade} ${item.tipoQuantidade.toUpperCase()}',
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit, size: 18),
-                      onPressed: () async {
-                        final res = await mostrarDialogoEditarItem(
-                          context,
-                          item,
-                          widget.tiposQuantidade,
-                        );
-                        if (res != null) {
-                          widget.aoEditarItem(item, res.$1, res.$2);
-                        }
-                      },
+                    Text(
+                      _expressao.isEmpty ? ' ' : _expressao,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 20,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      onPressed: () => widget.aoRemoverItem(item),
+                    const SizedBox(height: 8),
+                    Text(
+                      _resultado,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 42,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
+            const SizedBox(height: 14),
+            _linhaBotoes([
+              _botao('C', fundo: corAcao, texto: corTextoAcao, aoTocar: _limparTudo),
+              _botao('⌫', fundo: corAcao, texto: corTextoAcao, aoTocar: _apagarDigito),
+              _botao('(', fundo: corParentese, texto: corTextoPar, aoTocar: () => _adicionarTexto('(')),
+              _botao(')', fundo: corParentese, texto: corTextoPar, aoTocar: () => _adicionarTexto(')')),
+            ]),
+            const SizedBox(height: 10),
+            _linhaBotoes([
+              _botao('7', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('7')),
+              _botao('8', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('8')),
+              _botao('9', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('9')),
+              _botao('/', fundo: corOperador, texto: Colors.white, aoTocar: () => _adicionarTexto('/')),
+            ]),
+            const SizedBox(height: 10),
+            _linhaBotoes([
+              _botao('4', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('4')),
+              _botao('5', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('5')),
+              _botao('6', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('6')),
+              _botao('*', fundo: corOperador, texto: Colors.white, aoTocar: () => _adicionarTexto('*')),
+            ]),
+            const SizedBox(height: 10),
+            _linhaBotoes([
+              _botao('1', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('1')),
+              _botao('2', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('2')),
+              _botao('3', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('3')),
+              _botao('-', fundo: corOperador, texto: Colors.white, aoTocar: () => _adicionarTexto('-')),
+            ]),
+            const SizedBox(height: 10),
+            _linhaBotoes([
+              _botao('0', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('0')),
+              _botao('.', fundo: corNumero, texto: Theme.of(context).colorScheme.onSurface, aoTocar: () => _adicionarTexto('.')),
+              _botao('=', fundo: corIgual, texto: Colors.white, aoTocar: _calcularIgual, flex: 2),
+            ]),
+            const SizedBox(height: 10),
+            _linhaBotoes([
+              _botao('+', fundo: corOperador, texto: Colors.white, aoTocar: () => _adicionarTexto('+')),
+            ]),
           ],
         ),
-      ],
+      ),
     );
   }
 }
