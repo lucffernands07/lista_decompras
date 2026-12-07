@@ -1,13 +1,21 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'auth_google.dart';
 import 'itens.dart';
 import 'listas_config.dart';
 import 'menu_calc.dart';
 import 'menu_config.dart';
 import 'menu_listas.dart';
+import 'tela_login.dart';
 
-void main() => runApp(const ListaDeComprasApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(const ListaDeComprasApp());
+}
 
 class ListaDeComprasApp extends StatefulWidget {
   const ListaDeComprasApp({super.key});
@@ -113,6 +121,10 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   static const _chaveListaAtiva = 'lista_decompras_lista_ativa_v1';
   static const _chaveTiposQtd = 'lista_decompras_tipos_qtd_v1';
 
+  final AuthGoogle _authGoogle = AuthGoogle();
+  User? _usuarioAtual;
+  bool _carregandoLogin = false;
+
   int _indiceAtual = 0;
   final TextEditingController _controladorNovoTipo = TextEditingController();
   Map<String, List<Itens>> _listas = {'Lista Principal': []};
@@ -126,6 +138,11 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   @override
   void initState() {
     super.initState();
+    _usuarioAtual = _authGoogle.usuarioAtual;
+    _authGoogle.mudancasUsuario.listen((user) {
+      if (!mounted) return;
+      setState(() => _usuarioAtual = user);
+    });
     _carregarDados();
   }
 
@@ -133,6 +150,48 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   void dispose() {
     _controladorNovoTipo.dispose();
     super.dispose();
+  }
+
+  Future<void> _abrirTelaLogin() async {
+    if (_carregandoLogin) return;
+    setState(() => _carregandoLogin = true);
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TelaLogin(
+            authGoogle: _authGoogle,
+            aoEntrar: () {
+              if (!mounted) return;
+              setState(() => _usuarioAtual = _authGoogle.usuarioAtual);
+            },
+          ),
+        ),
+      );
+      if (mounted) {
+        setState(() => _usuarioAtual = _authGoogle.usuarioAtual);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _carregandoLogin = false);
+      }
+    }
+  }
+
+  Future<void> _sairContaGoogle() async {
+    if (_carregandoLogin) return;
+    setState(() => _carregandoLogin = true);
+    try {
+      await _authGoogle.sairDaConta();
+      if (!mounted) return;
+      setState(() => _usuarioAtual = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sessão encerrada.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _carregandoLogin = false);
+      }
+    }
   }
 
   Future<void> _carregarDados() async {
@@ -374,9 +433,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         aoRenomearCategoria: _renomearCategoria,
         aoEditarItem: _editarItem,
         aoRemoverItem: _removerItem,
-        aoLogoff: () => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sessão encerrada.')),
-        ),
+        aoLogoff: _sairContaGoogle,
       ),
     ];
 
@@ -390,6 +447,13 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
           ],
         ),
         actions: [
+          IconButton(
+            onPressed: _carregandoLogin ? null : _abrirTelaLogin,
+            tooltip: _usuarioAtual != null ? 'Conta conectada' : 'Entrar com Google',
+            icon: Icon(
+              _usuarioAtual != null ? Icons.account_circle : Icons.login,
+            ),
+          ),
           IconButton(
             onPressed: _abrirListas,
             tooltip: 'Gerenciar listas',
