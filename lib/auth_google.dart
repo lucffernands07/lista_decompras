@@ -6,7 +6,7 @@ class AuthGoogle {
     FirebaseAuth? auth,
     GoogleSignIn? googleSignIn,
   })  : _auth = auth ?? FirebaseAuth.instance,
-        _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
+        _googleSignIn = googleSignIn ?? GoogleSignIn();
 
   final FirebaseAuth _auth;
   final GoogleSignIn _googleSignIn;
@@ -21,10 +21,14 @@ class AuthGoogle {
   Future<User?> entrarComGoogle() async {
     _carregandoLogin = true;
     try {
-      final contaGoogle = await _googleSignIn.authenticate();
-      final credencialGoogle = contaGoogle.authentication;
+      final contaGoogle = await _googleSignIn.signIn();
+      if (contaGoogle == null) {
+        return null;
+      }
+      final autenticado = await contaGoogle.authentication;
       final credencialFirebase = GoogleAuthProvider.credential(
-        idToken: credencialGoogle.idToken,
+        idToken: autenticado.idToken,
+        accessToken: autenticado.accessToken,
       );
       final resultado = await _auth.signInWithCredential(credencialFirebase);
       _usuarioAtual = resultado.user;
