@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_google.dart';
@@ -11,9 +12,18 @@ import 'menu_config.dart';
 import 'menu_listas.dart';
 import 'tela_login.dart';
 
+bool _firebasePronto = false;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  try {
+    if (!kIsWeb) {
+      await Firebase.initializeApp();
+      _firebasePronto = true;
+    }
+  } catch (_) {
+    _firebasePronto = false;
+  }
   runApp(const ListaDeComprasApp());
 }
 
@@ -121,7 +131,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   static const _chaveListaAtiva = 'lista_decompras_lista_ativa_v1';
   static const _chaveTiposQtd = 'lista_decompras_tipos_qtd_v1';
 
-  final AuthGoogle _authGoogle = AuthGoogle();
+  AuthGoogle? _authGoogle;
   User? _usuarioAtual;
   bool _carregandoLogin = false;
 
@@ -138,11 +148,15 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   @override
   void initState() {
     super.initState();
-    _usuarioAtual = _authGoogle.usuarioAtual;
-    _authGoogle.mudancasUsuario.listen((user) {
-      if (!mounted) return;
-      setState(() => _usuarioAtual = user);
-    });
+    if (_firebasePronto) {
+      final auth = AuthGoogle();
+      _authGoogle = auth;
+      _usuarioAtual = auth.usuarioAtual;
+      auth.mudancasUsuario.listen((user) {
+        if (!mounted) return;
+        setState(() => _usuarioAtual = user);
+      });
+    }
     _carregarDados();
   }
 
@@ -153,22 +167,23 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   }
 
   Future<void> _abrirTelaLogin() async {
-    if (_carregandoLogin) return;
+    final auth = _authGoogle;
+    if (auth == null || _carregandoLogin) return;
     setState(() => _carregandoLogin = true);
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => TelaLogin(
-            authGoogle: _authGoogle,
+            authGoogle: auth,
             aoEntrar: () {
               if (!mounted) return;
-              setState(() => _usuarioAtual = _authGoogle.usuarioAtual);
+              setState(() => _usuarioAtual = auth.usuarioAtual);
             },
           ),
         ),
       );
       if (mounted) {
-        setState(() => _usuarioAtual = _authGoogle.usuarioAtual);
+        setState(() => _usuarioAtual = auth.usuarioAtual);
       }
     } finally {
       if (mounted) {
@@ -178,15 +193,18 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   }
 
   Future<void> _sairContaGoogle() async {
-    if (_carregandoLogin) return;
+    final auth = _authGoogle;
+    if (auth == null || _carregandoLogin) return;
     setState(() => _carregandoLogin = true);
     try {
-      await _authGoogle.sairDaConta();
+      await auth.sairDaConta();
       if (!mounted) return;
       setState(() => _usuarioAtual = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sessão encerrada.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sessão encerrada.')),
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _carregandoLogin = false);
