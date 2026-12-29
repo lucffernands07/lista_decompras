@@ -1,317 +1,485 @@
+import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'dialogo_edit.dart';
-import 'item_lista.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'auth_google.dart';
 import 'itens.dart';
+import 'listas_config.dart';
+import 'menu_calc.dart';
+import 'menu_config.dart';
+import 'menu_listas.dart';
+import 'tela_login.dart';
 
-class MenuListas extends StatefulWidget {
-  final List<Itens> itens;
-  final Map<String, String> iconesCategorias;
-  final List<String> tiposQuantidade;
-  final String tipoSelecionado;
-  final ValueChanged<String> aoMudarTipo;
-  final void Function({required String nome, required String categoria, required String tipoQuantidade}) aoAdicionarItem;
-  final void Function(Itens item, double delta) aoAlterarQuantidade;
-  final ValueChanged<Itens> aoRemoverItem;
-  final void Function(String categoriaAntiga, String categoriaNova) aoRenomearCategoria;
-  final void Function(Itens item, String novaCategoria) aoMoverItemCategoria;
-  final void Function(Itens item, String novoNome, String novoTipoQuantidade) aoEditarItem;
+bool _firebasePronto = false;
+final _regexEmoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]', unicode: true);
 
-  const MenuListas({
-    super.key,
-    required this.itens,
-    this.iconesCategorias = const {},
-    required this.tiposQuantidade,
-    required this.tipoSelecionado,
-    required this.aoMudarTipo,
-    required this.aoAdicionarItem,
-    required this.aoAlterarQuantidade,
-    required this.aoRemoverItem,
-    required this.aoRenomearCategoria,
-    required this.aoMoverItemCategoria,
-    required this.aoEditarItem,
-  });
-
-  @override
-  State<MenuListas> createState() => _MenuListasState();
+String chaveCategoria(String v) {
+  final s = v.replaceAll(_regexEmoji, '').trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
+  return s.isEmpty ? 'GERAL' : s;
 }
 
-class _MenuListasState extends State<MenuListas> {
-  static const _branco = Color(0xFFFFFFFF), _cinza = Color(0xFFF4F4F5), _borda = Color(0xFFD4D4D8), _texto = Color(0xFF52525B), _vermelho = Color(0xFFDC2626);
-  static final _regexEmoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]', unicode: true);
+String rotuloCategoria(String v) {
+  final s = v.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
+  return s.isEmpty ? 'GERAL' : s;
+}
 
-  final _ctrlItem = TextEditingController();
-  final _focoItem = FocusNode();
-  TextEditingController? _ctrlCatAuto;
-  final Map<String, bool> _expandidas = {};
-  final List<String> _ordemCats = [];
-  final List<String> _histItens = [];
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    if (!kIsWeb) {
+      await Firebase.initializeApp();
+      _firebasePronto = true;
+    }
+  } catch (_) {
+    _firebasePronto = false;
+  }
+  runApp(const ListaDeComprasApp());
+}
+
+class ListaDeComprasApp extends StatefulWidget {
+  const ListaDeComprasApp({super.key});
+  @override
+  State<ListaDeComprasApp> createState() => _ListaDeComprasAppState();
+}
+
+class _ListaDeComprasAppState extends State<ListaDeComprasApp> {
+  static const _chaveTema = 'lista_decompras_tema_escuro_v1';
+  bool _temaEscuro = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarTema();
+  }
+
+  Future<void> _carregarTema() async {
+    final prefs = await SharedPreferences.getInstance();
+    final salvo = prefs.getBool(_chaveTema);
+    if (salvo != null && mounted) setState(() => _temaEscuro = salvo);
+  }
+
+  Future<void> _alterarTema(bool escuro) async {
+    setState(() => _temaEscuro = escuro);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_chaveTema, escuro);
+  }
+
+  ThemeData _montarTema(Brightness brilho) {
+    const branco = Color(0xFFFFFFFF), fundoEscuro = Color(0xFF121214), supEscura = Color(0xFF1E1E22);
+    const cinza = Color(0xFFF4F4F5), bordaClara = Color(0xFFD4D4D8), bordaEscura = Color(0xFF3F3F46), vermelho = Color(0xFFDC2626);
+    final escuro = brilho == Brightness.dark;
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brilho,
+      scaffoldBackgroundColor: escuro ? fundoEscuro : branco,
+      colorScheme: escuro
+          ? const ColorScheme.dark(primary: vermelho, onPrimary: branco, surface: supEscura, onSurface: cinza, surfaceContainerHighest: supEscura, outlineVariant: bordaEscura)
+          : const ColorScheme.light(primary: vermelho, onPrimary: branco, surface: branco, onSurface: Color(0xFF18181B), surfaceContainerHighest: cinza, outlineVariant: bordaClara),
+      appBarTheme: AppBarTheme(
+        backgroundColor: escuro ? supEscura : branco,
+        foregroundColor: escuro ? cinza : const Color(0xFF18181B),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: escuro ? bordaEscura : bordaClara)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'Lista de Compras',
+        debugShowCheckedModeBanner: false,
+        theme: _montarTema(Brightness.light),
+        darkTheme: _montarTema(Brightness.dark),
+        themeMode: _temaEscuro ? ThemeMode.dark : ThemeMode.light,
+        home: TelaPrincipal(temaEscuro: _temaEscuro, aoMudarTema: _alterarTema),
+      );
+}
+
+class TelaPrincipal extends StatefulWidget {
+  final bool temaEscuro;
+  final ValueChanged<bool> aoMudarTema;
+  const TelaPrincipal({super.key, required this.temaEscuro, required this.aoMudarTema});
+  @override
+  State<TelaPrincipal> createState() => _TelaPrincipalState();
+}
+
+class _TelaPrincipalState extends State<TelaPrincipal> {
+  static const _chaveListas = 'lista_decompras_listas_v1';
+  static const _chaveListaAtiva = 'lista_decompras_lista_ativa_v1';
+  static const _chaveTiposQtd = 'lista_decompras_tipos_qtd_v1';
+  static const _chaveIconesCats = 'lista_decompras_icones_cats_v1';
+  static const _chaveOrdemCats = 'lista_decompras_ordem_cats_v1';
+
+  AuthGoogle? _authGoogle;
+  User? _usuarioAtual;
+  bool _carregandoLogin = false;
+  int _indiceAtual = 0;
+  final _controladorNovoTipo = TextEditingController();
+  Map<String, List<Itens>> _listas = {'Lista Principal': []};
+  Map<String, Map<String, String>> _iconesPorLista = {};
+  Map<String, List<String>> _ordemPorLista = {};
+  String _listaAtiva = 'Lista Principal';
+  List<String> _tiposQuantidade = ['UN', 'KG', 'L', 'GR', 'PCT', 'CX'];
+  String _tipoSelecionado = 'UN';
+
+  List<Itens> get _itens => _listas[_listaAtiva] ?? const [];
+  set _itens(List<Itens> v) => _listas[_listaAtiva] = v;
+  Map<String, String> get _iconesAtuais => _iconesPorLista[_listaAtiva] ?? const {};
+  List<String> get _ordemAtual => _ordemPorLista[_listaAtiva] ?? const [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (_firebasePronto) {
+      final auth = AuthGoogle();
+      _authGoogle = auth;
+      _usuarioAtual = auth.usuarioAtual;
+      auth.mudancasUsuario.listen((u) {
+        if (mounted) setState(() => _usuarioAtual = u);
+      });
+    }
+    _carregarDados();
+  }
 
   @override
   void dispose() {
-    _ctrlItem.dispose();
-    _focoItem.dispose();
+    _controladorNovoTipo.dispose();
     super.dispose();
   }
 
-  String _chaveCat(String v) {
-    final s = v.replaceAll(_regexEmoji, '').trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
-    return s.isEmpty ? 'GERAL' : s;
+  Future<void> _abrirTelaLogin() async {
+    final auth = _authGoogle;
+    if (auth == null || _carregandoLogin) return;
+    setState(() => _carregandoLogin = true);
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => TelaLogin(authGoogle: auth, aoEntrar: () {
+          if (mounted) setState(() => _usuarioAtual = auth.usuarioAtual);
+        }),
+      ));
+      if (mounted) setState(() => _usuarioAtual = auth.usuarioAtual);
+    } finally {
+      if (mounted) setState(() => _carregandoLogin = false);
+    }
   }
 
-  String _rotuloCat(String chave) => widget.iconesCategorias[_chaveCat(chave)] ?? _chaveCat(chave);
-
-  String _fmtNome(String bruto) {
-    final s = bruto.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (s.isEmpty) return '';
-    final p = s.split(' ');
-    return p.length > 1 ? p.map((e) => e.isEmpty ? e : '${e[0].toUpperCase()}${e.substring(1)}').join(' ') : s.toLowerCase();
+  Future<void> _sairContaGoogle() async {
+    final auth = _authGoogle;
+    if (auth == null || _carregandoLogin) return;
+    setState(() => _carregandoLogin = true);
+    try {
+      await auth.sairDaConta();
+      if (!mounted) return;
+      setState(() => _usuarioAtual = null);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sessão encerrada.')));
+    } finally {
+      if (mounted) setState(() => _carregandoLogin = false);
+    }
   }
 
-  List<String> _catsUnicas() {
-    final vistas = <String>{};
-    return [for (final c in [..._ordemCats, ...widget.itens.map((e) => e.categoria)]) if (vistas.add(_chaveCat(c))) _rotuloCat(c)];
+  Future<void> _carregarDados() async {
+    final prefs = await SharedPreferences.getInstance();
+    final tiposSalvos = prefs.getStringList(_chaveTiposQtd);
+    if (tiposSalvos != null && tiposSalvos.isNotEmpty) {
+      setState(() {
+        _tiposQuantidade = tiposSalvos;
+        if (!_tiposQuantidade.contains(_tipoSelecionado)) _tipoSelecionado = _tiposQuantidade.first;
+      });
+    }
+    final rawIcones = prefs.getString(_chaveIconesCats);
+    if (rawIcones != null && rawIcones.isNotEmpty) {
+      try {
+        final dec = jsonDecode(rawIcones) as Map<String, dynamic>;
+        _iconesPorLista = dec.map((lista, mapa) => MapEntry(
+              lista,
+              mapa is Map ? mapa.map((k, v) => MapEntry(k.toString(), v.toString())) : <String, String>{},
+            ));
+      } catch (_) {}
+    }
+    final rawOrdem = prefs.getString(_chaveOrdemCats);
+    if (rawOrdem != null && rawOrdem.isNotEmpty) {
+      try {
+        final dec = jsonDecode(rawOrdem) as Map<String, dynamic>;
+        _ordemPorLista = dec.map((lista, arr) => MapEntry(
+              lista,
+              arr is List ? arr.map((e) => chaveCategoria(e.toString())).toList() : <String>[],
+            ));
+      } catch (_) {}
+    }
+    final ativaSalva = prefs.getString(_chaveListaAtiva);
+    final brutoListas = prefs.getString(_chaveListas);
+    if (brutoListas != null && brutoListas.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(brutoListas) as Map<String, dynamic>;
+        final carregadas = <String, List<Itens>>{};
+        decoded.forEach((nome, raw) {
+          if (raw is List) {
+            carregadas[nome] = raw.map((e) => Itens.fromMap(Map<String, dynamic>.from(e as Map))).toList();
+          }
+        });
+        if (carregadas.isNotEmpty) {
+          setState(() {
+            _listas = carregadas;
+            _listaAtiva = (ativaSalva != null && _listas.containsKey(ativaSalva)) ? ativaSalva : _listas.keys.first;
+          });
+        }
+      } catch (_) {}
+    }
   }
 
-  void _enviarItem() {
-    final nome = _fmtNome(_ctrlItem.text);
-    if (nome.isEmpty) return;
-    final textoCat = _ctrlCatAuto?.text ?? '';
-    final chave = _chaveCat(textoCat);
-    final tipo = widget.tiposQuantidade.contains(widget.tipoSelecionado) ? widget.tipoSelecionado : widget.tiposQuantidade.first;
+  Future<void> _salvarTudo() async {
+    final prefs = await SharedPreferences.getInstance();
+    final map = <String, dynamic>{for (final e in _listas.entries) e.key: e.value.map((i) => i.toMap()).toList()};
+    await prefs.setString(_chaveListas, jsonEncode(map));
+    await prefs.setString(_chaveListaAtiva, _listaAtiva);
+    await prefs.setStringList(_chaveTiposQtd, _tiposQuantidade);
+    await prefs.setString(_chaveIconesCats, jsonEncode(_iconesPorLista));
+    await prefs.setString(_chaveOrdemCats, jsonEncode(_ordemPorLista));
+  }
 
+  void _registrarRotulo(String lista, String rotulo) {
+    final chave = chaveCategoria(rotulo);
+    final mapa = Map<String, String>.from(_iconesPorLista[lista] ?? const {});
+    mapa[chave] = rotuloCategoria(rotulo);
+    _iconesPorLista[lista] = mapa;
+  }
+
+  void _salvarOrdemCategorias(List<String> ordem) {
+    _ordemPorLista[_listaAtiva] = [for (final c in ordem) chaveCategoria(c)];
+    _salvarTudo();
+  }
+
+  void _adicionarItem({required String nome, required String categoria, required String tipoQuantidade}) {
+    final chave = chaveCategoria(categoria);
+    _registrarRotulo(_listaAtiva, categoria);
+    final lista = List<Itens>.from(_itens);
+    final idx = lista.indexWhere((i) => i.nome.toLowerCase() == nome.toLowerCase() && chaveCategoria(i.categoria) == chave && i.tipoQuantidade == tipoQuantidade);
     setState(() {
-      _histItens
-        ..removeWhere((e) => e.toLowerCase() == nome.toLowerCase())
-        ..insert(0, nome);
-      if (_histItens.length > 12) _histItens.removeRange(12, _histItens.length);
-      _expandidas[chave] = true;
-      if (!_ordemCats.contains(chave)) _ordemCats.add(chave);
+      if (idx != -1) {
+        lista[idx] = lista[idx].copyWith(quantidade: lista[idx].quantidade + 1);
+      } else {
+        lista.insert(0, Itens(id: DateTime.now().microsecondsSinceEpoch.toString(), nome: nome, categoria: chave, tipoQuantidade: tipoQuantidade, quantidade: 1));
+      }
+      _itens = lista;
     });
-
-    widget.aoAdicionarItem(nome: nome, categoria: textoCat.trim().isEmpty ? 'GERAL' : textoCat, tipoQuantidade: tipo);
-    _ctrlItem.clear();
+    _salvarTudo();
   }
 
-  Future<void> _editarCat(String chaveAtual) async {
-    final novoRaw = await mostrarDialogoEditarCategoria(context, _rotuloCat(chaveAtual));
-    if (novoRaw == null) return;
-    final chNova = _chaveCat(novoRaw);
-    if (chNova == chaveAtual && _rotuloCat(chaveAtual) == novoRaw.trim().toUpperCase()) return;
-    final exp = _expandidas.remove(chaveAtual) ?? false;
-    final idx = _ordemCats.indexOf(chaveAtual);
+  void _alterarQuantidade(Itens alvo, double delta) {
+    final lista = List<Itens>.from(_itens);
+    final idx = lista.indexWhere((i) => i.id == alvo.id);
+    if (idx == -1) return;
+    final passo = (alvo.tipoQuantidade == 'KG' || alvo.tipoQuantidade == 'L') ? (delta > 0 ? 0.5 : -0.5) : delta;
+    final novaQtd = alvo.quantidade + passo;
+    if (novaQtd < 0) return;
     setState(() {
-      _expandidas[chNova] = exp;
-      if (idx != -1) _ordemCats[idx] = chNova;
+      lista[idx] = alvo.copyWith(quantidade: novaQtd);
+      _itens = lista;
     });
-    widget.aoRenomearCategoria(chaveAtual, novoRaw);
+    _salvarTudo();
   }
 
-  InputDecoration _dec(String label, {String? hint}) => InputDecoration(
-        labelText: label,
-        hintText: hint,
-        isDense: true,
-        filled: true,
-        fillColor: _cinza,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _borda)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _borda)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _vermelho, width: 1.5)),
+  void _removerItem(Itens alvo) {
+    setState(() => _itens = List<Itens>.from(_itens)..removeWhere((i) => i.id == alvo.id));
+    _salvarTudo();
+  }
+
+  void _renomearCategoria(String antiga, String nova) {
+    final chAntiga = chaveCategoria(antiga), chNova = chaveCategoria(nova);
+    final mapa = Map<String, String>.from(_iconesAtuais);
+    mapa.remove(chAntiga);
+    mapa[chNova] = rotuloCategoria(nova);
+    _iconesPorLista[_listaAtiva] = mapa;
+    final ord = List<String>.from(_ordemAtual);
+    final idx = ord.indexOf(chAntiga);
+    if (idx != -1) {
+      ord[idx] = chNova;
+      _ordemPorLista[_listaAtiva] = ord;
+    }
+    setState(() {
+      _itens = _itens.map((i) => chaveCategoria(i.categoria) == chAntiga ? i.copyWith(categoria: chNova) : i).toList();
+    });
+    _salvarTudo();
+  }
+
+  void _moverItemCategoria(Itens alvo, String novaCategoria) {
+    final chNova = chaveCategoria(novaCategoria);
+    _registrarRotulo(_listaAtiva, novaCategoria);
+    final lista = List<Itens>.from(_itens);
+    final idx = lista.indexWhere((i) => i.id == alvo.id);
+    if (idx == -1) return;
+    setState(() {
+      lista[idx] = lista[idx].copyWith(categoria: chNova);
+      _itens = lista;
+    });
+    _salvarTudo();
+  }
+
+  void _editarItem(Itens alvo, String novoNome, String novoTipo) {
+    final lista = List<Itens>.from(_itens);
+    final idx = lista.indexWhere((i) => i.id == alvo.id);
+    setState(() {
+      if (idx != -1) {
+        lista[idx] = alvo.copyWith(nome: novoNome, tipoQuantidade: novoTipo);
+      } else {
+        lista.insert(0, alvo.copyWith(nome: novoNome, tipoQuantidade: novoTipo));
+      }
+      _itens = lista;
+    });
+    _salvarTudo();
+  }
+
+  void _adicionarTipo() {
+    final novo = _controladorNovoTipo.text.trim().toUpperCase();
+    if (novo.isEmpty || _tiposQuantidade.contains(novo)) return;
+    setState(() {
+      _tiposQuantidade.add(novo);
+      _tipoSelecionado = novo;
+      _controladorNovoTipo.clear();
+    });
+    _salvarTudo();
+  }
+
+  void _importarJson(Map<String, dynamic> dados) {
+    final res = ListasConfig.montarListaDeJson(dados, _tiposQuantidade);
+    if (res == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('JSON deve conter "nomeLista" e "categorias".')));
+      return;
+    }
+    final mapaIcones = <String, String>{};
+    final ordemJson = <String>[];
+    final catsJson = dados['categorias'];
+    if (catsJson is Map) {
+      for (final k in catsJson.keys) {
+        final rot = rotuloCategoria(k.toString());
+        final ch = chaveCategoria(rot);
+        mapaIcones[ch] = rot;
+        if (!ordemJson.contains(ch)) ordemJson.add(ch);
+      }
+    }
+    for (final item in res.itens) {
+      final rot = rotuloCategoria(item.categoria);
+      final ch = chaveCategoria(rot);
+      mapaIcones.putIfAbsent(ch, () => rot);
+      if (!ordemJson.contains(ch)) ordemJson.add(ch);
+    }
+    setState(() {
+      _tiposQuantidade = res.novosTipos;
+      _listas[res.nomeLista] = res.itens.map((i) => i.copyWith(categoria: chaveCategoria(i.categoria))).toList();
+      _iconesPorLista[res.nomeLista] = mapaIcones;
+      _ordemPorLista[res.nomeLista] = ordemJson;
+      _listaAtiva = res.nomeLista;
+      _indiceAtual = 0;
+    });
+    _salvarTudo();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lista "${res.nomeLista}" criada.')));
+  }
+
+  void _abrirListas() => ListasConfig.abrirDialogoGerenciarListas(
+        context: context,
+        listas: _listas,
+        listaAtiva: _listaAtiva,
+        aoSelecionarLista: (nome) {
+          setState(() => _listaAtiva = nome);
+          _salvarTudo();
+        },
+        aoCriarLista: (nome) {
+          setState(() {
+            _listas.putIfAbsent(nome, () => []);
+            _listaAtiva = nome;
+          });
+          _salvarTudo();
+        },
+        aoRenomearLista: (antigo, novo) {
+          setState(() {
+            final itensMovidos = _listas.remove(antigo) ?? [];
+            _listas[novo] = itensMovidos;
+            final ic = _iconesPorLista.remove(antigo);
+            if (ic != null) _iconesPorLista[novo] = ic;
+            final ord = _ordemPorLista.remove(antigo);
+            if (ord != null) _ordemPorLista[novo] = ord;
+            if (_listaAtiva == antigo) _listaAtiva = novo;
+          });
+          _salvarTudo();
+        },
+        aoExcluirLista: (nome) {
+          if (_listas.length <= 1) return;
+          setState(() {
+            _listas.remove(nome);
+            _iconesPorLista.remove(nome);
+            _ordemPorLista.remove(nome);
+            if (_listaAtiva == nome) _listaAtiva = _listas.keys.first;
+          });
+          _salvarTudo();
+        },
       );
-
-  Widget _autocompleteCat() {
-    final cats = _catsUnicas();
-    return Autocomplete<String>(
-      optionsBuilder: (v) {
-        final b = _chaveCat(v.text);
-        if (v.text.trim().isEmpty) return cats;
-        return [...cats.where((c) => _chaveCat(c).startsWith(b)), ...cats.where((c) => !_chaveCat(c).startsWith(b) && _chaveCat(c).contains(b))];
-      },
-      onSelected: (s) => _ctrlCatAuto?.value = TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length)),
-      fieldViewBuilder: (ctx, ctrl, focus, onSubmit) {
-        _ctrlCatAuto = ctrl;
-        return TextField(controller: ctrl, focusNode: focus, textCapitalization: TextCapitalization.characters, decoration: _dec('Categoria', hint: 'GERAL'), onSubmitted: (_) => onSubmit());
-      },
-      optionsViewBuilder: (ctx, onSelect, opts) => Align(
-        alignment: Alignment.topLeft,
-        child: Material(
-          elevation: 4,
-          borderRadius: BorderRadius.circular(10),
-          color: _branco,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 200, maxWidth: 280),
-            child: ListView(
-              padding: EdgeInsets.zero,
-              shrinkWrap: true,
-              children: [for (final o in opts) ListTile(dense: true, title: Text(o, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)), onTap: () => onSelect(o))],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _cabecalho() {
-    final tipoAtual = widget.tiposQuantidade.contains(widget.tipoSelecionado) ? widget.tipoSelecionado : widget.tiposQuantidade.first;
-    return Container(
-      color: _branco,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(child: TextField(controller: _ctrlItem, focusNode: _focoItem, textInputAction: TextInputAction.done, onSubmitted: (_) => _enviarItem(), decoration: _dec('Itens', hint: 'Digite ou dite um item...'))),
-          const SizedBox(width: 6),
-          IconButton.outlined(
-            onPressed: () {
-              FocusScope.of(context).requestFocus(_focoItem);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Campo itens focado — use o microfone do teclado.'), duration: Duration(seconds: 2)));
-            },
-            style: IconButton.styleFrom(side: const BorderSide(color: _borda), backgroundColor: _cinza, foregroundColor: _vermelho, minimumSize: const Size(42, 42), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            icon: const Icon(Icons.mic, size: 20),
-          ),
-          const SizedBox(width: 6),
-          FilledButton(
-            onPressed: _enviarItem,
-            style: FilledButton.styleFrom(backgroundColor: _vermelho, foregroundColor: _branco, minimumSize: const Size(42, 42), padding: const EdgeInsets.symmetric(horizontal: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            child: const Icon(Icons.add, size: 20),
-          ),
-        ]),
-        if (_histItens.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 30,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _histItens.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
-              itemBuilder: (_, i) => ActionChip(
-                label: Text(_histItens[i], style: const TextStyle(fontSize: 11, color: _texto)),
-                backgroundColor: _cinza,
-                side: const BorderSide(color: _borda),
-                visualDensity: VisualDensity.compact,
-                onPressed: () => _ctrlItem.value = TextEditingValue(text: _histItens[i], selection: TextSelection.collapsed(offset: _histItens[i].length)),
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: _autocompleteCat()),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 96,
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              value: tipoAtual,
-              decoration: _dec('Tipo'),
-              items: [for (final t in widget.tiposQuantidade) DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)))],
-              onChanged: (v) {
-                if (v != null) widget.aoMudarTipo(v);
-              },
-            ),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          for (final (rot, ic, cor, exp) in [('Ocultar todos', Icons.unfold_less, _texto, false), ('Expandir todos', Icons.unfold_more, _vermelho, true)]) ...[
-            if (exp) const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => setState(() {
-                  for (final c in _ordemCats) _expandidas[c] = exp;
-                }),
-                style: OutlinedButton.styleFrom(foregroundColor: cor, backgroundColor: _cinza, side: const BorderSide(color: _borda), padding: const EdgeInsets.symmetric(vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                icon: Icon(ic, size: 18),
-                label: Text(rot, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              ),
-            ),
-          ],
-        ]),
-      ]),
-    );
-  }
-
-  Widget _blocoCategoria(int index, String chave, List<Itens> listaCat) {
-    final expandida = _expandidas[chave] ?? false;
-    void alternar() => setState(() => _expandidas[chave] = !expandida);
-    final titulo = _rotuloCat(chave);
-
-    return DragTarget<Itens>(
-      key: ValueKey('drag_cat_$chave'),
-      onWillAccept: (item) => item != null && _chaveCat(item.categoria) != chave,
-      onAccept: (item) {
-        setState(() => _expandidas[chave] = true);
-        widget.aoMoverItemCategoria(item, titulo);
-      },
-      builder: (_, cand, __) => Container(
-        color: cand.isNotEmpty ? _vermelho.withOpacity(0.06) : Colors.transparent,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(children: [
-              ReorderableDragStartListener(index: index, child: const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.drag_indicator, size: 18, color: _texto))),
-              Expanded(child: InkWell(onTap: alternar, child: Text('$titulo (${listaCat.length})', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 22, letterSpacing: 0.3)))),
-              IconButton(onPressed: () => _editarCat(chave), visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 32), icon: const Icon(Icons.edit, size: 17, color: _texto)),
-              IconButton(onPressed: alternar, visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 32), icon: Icon(expandida ? Icons.expand_less : Icons.expand_more, size: 20, color: expandida ? _vermelho : _texto)),
-            ]),
-          ),
-          if (expandida)
-            for (final item in listaCat)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: LongPressDraggable<Itens>(
-                  data: item,
-                  feedback: Material(elevation: 4, borderRadius: BorderRadius.circular(8), child: SizedBox(width: 280, child: CardItemLista(item: item, corFundo: _cinza, corTextoSecundario: _texto, corDestaque: _vermelho, aoDiminuir: () => widget.aoAlterarQuantidade(item, -1), aoAumentar: () => widget.aoAlterarQuantidade(item, 1), aoEditar: () {}, aoRemover: () => widget.aoRemoverItem(item)))),
-                  childWhenDragging: Opacity(opacity: 0.4, child: CardItemLista(item: item, corFundo: _cinza, corTextoSecundario: _texto, corDestaque: _vermelho, aoDiminuir: () => widget.aoAlterarQuantidade(item, -1), aoAumentar: () => widget.aoAlterarQuantidade(item, 1), aoEditar: () {}, aoRemover: () => widget.aoRemoverItem(item))),
-                  child: CardItemLista(
-                    item: item,
-                    corFundo: _cinza,
-                    corTextoSecundario: _texto,
-                    corDestaque: _vermelho,
-                    aoDiminuir: () => widget.aoAlterarQuantidade(item, -1),
-                    aoAumentar: () => widget.aoAlterarQuantidade(item, 1),
-                    aoEditar: () async {
-                      final res = await mostrarDialogoEditarItem(context, item, widget.tiposQuantidade);
-                      if (res != null && _fmtNome(res.$1).isNotEmpty) widget.aoEditarItem(item, _fmtNome(res.$1), res.$2);
-                    },
-                    aoRemover: () => widget.aoRemoverItem(item),
-                  ),
-                ),
-              ),
-          const Divider(height: 1, color: _borda),
-        ]),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final agrupados = <String, List<Itens>>{};
-    for (final item in widget.itens) {
-      final chave = _chaveCat(item.categoria);
-      agrupados.putIfAbsent(chave, () => []).add(item);
-      _expandidas[chave] ??= false;
-    }
-    _ordemCats.removeWhere((c) => !agrupados.containsKey(c));
-    for (final c in agrupados.keys) {
-      if (!_ordemCats.contains(c)) _ordemCats.add(c);
-    }
-
-    return Column(children: [
-      _cabecalho(),
-      const Divider(height: 1, color: _borda),
-      Expanded(
-        child: _ordemCats.isEmpty
-            ? const Center(child: Text('Nenhum item na lista.\nAdicione pelo campo itens.', textAlign: TextAlign.center, style: TextStyle(color: _texto)))
-            : ReorderableListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                buildDefaultDragHandles: false,
-                itemCount: _ordemCats.length,
-                onReorder: (oldIndex, newIndex) => setState(() {
-                  if (newIndex > oldIndex) newIndex -= 1;
-                  _ordemCats.insert(newIndex, _ordemCats.removeAt(oldIndex));
-                }),
-                itemBuilder: (_, i) => _blocoCategoria(i, _ordemCats[i], agrupados[_ordemCats[i]]!),
-              ),
+    final telas = [
+      MenuListas(
+        key: ValueKey('lista_$_listaAtiva'),
+        itens: _itens,
+        iconesCategorias: _iconesAtuais,
+        ordemCategoriasSalva: _ordemAtual,
+        aoReordenarCategorias: _salvarOrdemCategorias,
+        tiposQuantidade: _tiposQuantidade,
+        tipoSelecionado: _tipoSelecionado,
+        aoMudarTipo: (v) => setState(() => _tipoSelecionado = v),
+        aoAdicionarItem: _adicionarItem,
+        aoAlterarQuantidade: _alterarQuantidade,
+        aoRemoverItem: _removerItem,
+        aoRenomearCategoria: _renomearCategoria,
+        aoMoverItemCategoria: _moverItemCategoria,
+        aoEditarItem: _editarItem,
       ),
-    ]);
+      const menu_calc(),
+      MenuConfig(
+        tiposQuantidade: _tiposQuantidade,
+        controladorNovoTipo: _controladorNovoTipo,
+        aoAdicionarTipo: _adicionarTipo,
+        itens: _itens,
+        temaEscuro: widget.temaEscuro,
+        aoMudarTema: widget.aoMudarTema,
+        aoForcarSincronizacao: () async {
+          await _salvarTudo();
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sincronização concluída.')));
+        },
+        aoImportarJson: _importarJson,
+        aoRenomearCategoria: _renomearCategoria,
+        aoEditarItem: _editarItem,
+        aoRemoverItem: _removerItem,
+        aoLogoff: _sairContaGoogle,
+      ),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Lista de Compras', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(_listaAtiva, style: const TextStyle(fontSize: 12)),
+        ]),
+        actions: [
+          IconButton(onPressed: _carregandoLogin ? null : _abrirTelaLogin, tooltip: _usuarioAtual != null ? 'Conta conectada' : 'Entrar com Google', icon: Icon(_usuarioAtual != null ? Icons.account_circle : Icons.login)),
+          IconButton(onPressed: _abrirListas, tooltip: 'Gerenciar listas', icon: const Icon(Icons.playlist_add_check)),
+        ],
+      ),
+      body: telas[_indiceAtual],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant, width: 1))),
+        child: NavigationBar(
+          selectedIndex: _indiceAtual,
+          onDestinationSelected: (i) => setState(() => _indiceAtual = i),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: 'Lista'),
+            NavigationDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: 'Calculadora'),
+            NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Configurações'),
+          ],
+        ),
+      ),
+    );
   }
 }
