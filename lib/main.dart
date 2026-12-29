@@ -301,6 +301,23 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     _salvarTudo();
   }
 
+  void _reordenarItem(Itens arrastado, Itens? alvo, String categoriaDestino) {
+    final chDest = chaveCategoria(categoriaDestino);
+    _registrarRotulo(_listaAtiva, categoriaDestino);
+    final lista = List<Itens>.from(_itens);
+    final fromIdx = lista.indexWhere((i) => i.id == arrastado.id);
+    if (fromIdx == -1) return;
+    final movido = lista.removeAt(fromIdx).copyWith(categoria: chDest);
+    int toIdx = lista.length;
+    if (alvo != null) {
+      final found = lista.indexWhere((i) => i.id == alvo.id);
+      if (found != -1) toIdx = found;
+    }
+    lista.insert(toIdx.clamp(0, lista.length), movido);
+    setState(() => _itens = lista);
+    _salvarTudo();
+  }
+
   void _editarItem(Itens alvo, String novoNome, String novoTipo) {
     final lista = List<Itens>.from(_itens);
     final idx = lista.indexWhere((i) => i.id == alvo.id);
@@ -414,6 +431,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         aoRemoverItem: _removerItem,
         aoRenomearCategoria: _renomearCategoria,
         aoMoverItemCategoria: _moverItemCategoria,
+        aoReordenarItem: _reordenarItem,
         aoEditarItem: _editarItem,
       ),
       const menu_calc(),
