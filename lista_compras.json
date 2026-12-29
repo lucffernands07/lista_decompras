@@ -1,14 +1,14 @@
 {
   "nomeLista": "Lista de compras",
   "categorias": {
-    "LIMITE VR": [
+    "💳 LIMITE VR": [
       {
         "nome": "saldo",
         "quantidade": 1300,
         "tipo": "UN"
       }
     ],
-    "MISTURA": [
+    "🥩 MISTURA": [
       {
         "nome": "costela bovina",
         "quantidade": 1,
@@ -65,7 +65,7 @@
         "tipo": "UN"
       }
     ],
-    "SACOLÃO": [
+    "🥬 SACOLÃO": [
       {
         "nome": "cebola",
         "quantidade": 3,
@@ -177,7 +177,7 @@
         "tipo": "UN"
       }
     ],
-    "FRIOS": [
+    "🧀 FRIOS": [
       {
         "nome": "margarina",
         "quantidade": 1,
@@ -214,7 +214,7 @@
         "tipo": "UN"
       }
     ],
-    "LIMPEZA": [
+    "🧼 LIMPEZA": [
       {
         "nome": "luva grande",
         "quantidade": 1,
@@ -341,7 +341,7 @@
         "tipo": "UN"
       }
     ],
-    "MERCEARIA": [
+    "🛒 MERCEARIA": [
       {
         "nome": "arroz",
         "quantidade": 1,
@@ -503,7 +503,7 @@
         "tipo": "UN"
       }
     ],
-    "SEM GLÚTEN": [
+    "🌾 SEM GLÚTEN": [
       {
         "nome": "wrap",
         "quantidade": 2,
@@ -535,7 +535,7 @@
         "tipo": "UN"
       }
     ],
-    "BISCOITOS": [
+    "🍪 BISCOITOS": [
       {
         "nome": "bolacha agua/sal",
         "quantidade": 1,
@@ -557,7 +557,7 @@
         "tipo": "UN"
       }
     ],
-    "PETS": [
+    "🐾 PETS": [
       {
         "nome": "patê/sache",
         "quantidade": 1,
