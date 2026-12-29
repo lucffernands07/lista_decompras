@@ -304,17 +304,12 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   void _reordenarItem(Itens arrastado, Itens? alvo, String categoriaDestino) {
     final chDest = chaveCategoria(categoriaDestino);
     _registrarRotulo(_listaAtiva, categoriaDestino);
-    final lista = List<Itens>.from(_itens);
-    final fromIdx = lista.indexWhere((i) => i.id == arrastado.id);
-    if (fromIdx == -1) return;
-    final movido = lista.removeAt(fromIdx).copyWith(categoria: chDest);
-    int toIdx = lista.length;
-    if (alvo != null) {
-      final found = lista.indexWhere((i) => i.id == alvo.id);
-      if (found != -1) toIdx = found;
-    }
-    lista.insert(toIdx.clamp(0, lista.length), movido);
-    setState(() => _itens = lista);
+    final outros = _itens.where((i) => i.id != arrastado.id && chaveCategoria(i.categoria) != chDest).toList();
+    final daCat = _itens.where((i) => i.id != arrastado.id && chaveCategoria(i.categoria) == chDest).toList();
+    final movido = arrastado.copyWith(categoria: chDest);
+    final idxAlvo = alvo == null ? daCat.length : daCat.indexWhere((i) => i.id == alvo.id);
+    daCat.insert(idxAlvo < 0 ? daCat.length : idxAlvo, movido);
+    setState(() => _itens = [...outros, ...daCat]);
     _salvarTudo();
   }
 
