@@ -107,12 +107,7 @@ class TelaPrincipal extends StatefulWidget {
 }
 
 class _TelaPrincipalState extends State<TelaPrincipal> {
-  static const _chaveListas = 'lista_decompras_listas_v1';
-  static const _chaveListaAtiva = 'lista_decompras_lista_ativa_v1';
-  static const _chaveTiposQtd = 'lista_decompras_tipos_qtd_v1';
-  static const _chaveIconesCats = 'lista_decompras_icones_cats_v1';
-  static const _chaveOrdemCats = 'lista_decompras_ordem_cats_v1';
-
+  static const _chaveListas = 'lista_decompras_listas_v1', _chaveListaAtiva = 'lista_decompras_lista_ativa_v1', _chaveTiposQtd = 'lista_decompras_tipos_qtd_v1', _chaveIconesCats = 'lista_decompras_icones_cats_v1', _chaveOrdemCats = 'lista_decompras_ordem_cats_v1';
   AuthGoogle? _authGoogle;
   User? _usuarioAtual;
   bool _carregandoLogin = false;
@@ -155,11 +150,9 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     if (auth == null || _carregandoLogin) return;
     setState(() => _carregandoLogin = true);
     try {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => TelaLogin(authGoogle: auth, aoEntrar: () {
-          if (mounted) setState(() => _usuarioAtual = auth.usuarioAtual);
-        }),
-      ));
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TelaLogin(authGoogle: auth, aoEntrar: () {
+        if (mounted) setState(() => _usuarioAtual = auth.usuarioAtual);
+      })));
       if (mounted) setState(() => _usuarioAtual = auth.usuarioAtual);
     } finally {
       if (mounted) setState(() => _carregandoLogin = false);
@@ -189,36 +182,30 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         if (!_tiposQuantidade.contains(_tipoSelecionado)) _tipoSelecionado = _tiposQuantidade.first;
       });
     }
-    final rawIcones = prefs.getString(_chaveIconesCats);
-    if (rawIcones != null && rawIcones.isNotEmpty) {
-      try {
-        final dec = jsonDecode(rawIcones) as Map<String, dynamic>;
-        _iconesPorLista = dec.map((lista, mapa) => MapEntry(
-              lista,
-              mapa is Map ? mapa.map((k, v) => MapEntry(k.toString(), v.toString())) : <String, String>{},
-            ));
-      } catch (_) {}
+    for (final (k, fn) in [
+      (_chaveIconesCats, (String raw) {
+        final dec = jsonDecode(raw) as Map<String, dynamic>;
+        _iconesPorLista = dec.map((l, m) => MapEntry(l, m is Map ? m.map((a, b) => MapEntry(a.toString(), b.toString())) : <String, String>{}));
+      }),
+      (_chaveOrdemCats, (String raw) {
+        final dec = jsonDecode(raw) as Map<String, dynamic>;
+        _ordemPorLista = dec.map((l, a) => MapEntry(l, a is List ? a.map((e) => chaveCategoria(e.toString())).toList() : <String>[]));
+      }),
+    ]) {
+      final raw = prefs.getString(k);
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          fn(raw);
+        } catch (_) {}
+      }
     }
-    final rawOrdem = prefs.getString(_chaveOrdemCats);
-    if (rawOrdem != null && rawOrdem.isNotEmpty) {
-      try {
-        final dec = jsonDecode(rawOrdem) as Map<String, dynamic>;
-        _ordemPorLista = dec.map((lista, arr) => MapEntry(
-              lista,
-              arr is List ? arr.map((e) => chaveCategoria(e.toString())).toList() : <String>[],
-            ));
-      } catch (_) {}
-    }
-    final ativaSalva = prefs.getString(_chaveListaAtiva);
-    final brutoListas = prefs.getString(_chaveListas);
+    final ativaSalva = prefs.getString(_chaveListaAtiva), brutoListas = prefs.getString(_chaveListas);
     if (brutoListas != null && brutoListas.isNotEmpty) {
       try {
         final decoded = jsonDecode(brutoListas) as Map<String, dynamic>;
         final carregadas = <String, List<Itens>>{};
         decoded.forEach((nome, raw) {
-          if (raw is List) {
-            carregadas[nome] = raw.map((e) => Itens.fromMap(Map<String, dynamic>.from(e as Map))).toList();
-          }
+          if (raw is List) carregadas[nome] = raw.map((e) => Itens.fromMap(Map<String, dynamic>.from(e as Map))).toList();
         });
         if (carregadas.isNotEmpty) {
           setState(() {
@@ -232,8 +219,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
 
   Future<void> _salvarTudo() async {
     final prefs = await SharedPreferences.getInstance();
-    final map = <String, dynamic>{for (final e in _listas.entries) e.key: e.value.map((i) => i.toMap()).toList()};
-    await prefs.setString(_chaveListas, jsonEncode(map));
+    await prefs.setString(_chaveListas, jsonEncode({for (final e in _listas.entries) e.key: e.value.map((i) => i.toMap()).toList()}));
     await prefs.setString(_chaveListaAtiva, _listaAtiva);
     await prefs.setStringList(_chaveTiposQtd, _tiposQuantidade);
     await prefs.setString(_chaveIconesCats, jsonEncode(_iconesPorLista));
@@ -256,10 +242,11 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     final chave = chaveCategoria(categoria);
     _registrarRotulo(_listaAtiva, categoria);
     final lista = List<Itens>.from(_itens);
-    final idx = lista.indexWhere((i) => i.nome.toLowerCase() == nome.toLowerCase() && chaveCategoria(i.categoria) == chave && i.tipoQuantidade == tipoQuantidade);
+    final idx = lista.indexWhere((i) => i.nome.trim().toLowerCase() == nome.trim().toLowerCase() && chaveCategoria(i.categoria) == chave);
     setState(() {
       if (idx != -1) {
-        lista[idx] = lista[idx].copyWith(quantidade: lista[idx].quantidade + 1);
+        final atual = lista[idx];
+        lista[idx] = atual.copyWith(categoria: chave, quantidade: atual.quantidade == 0 ? 1 : atual.quantidade + 1);
       } else {
         lista.insert(0, Itens(id: DateTime.now().microsecondsSinceEpoch.toString(), nome: nome, categoria: chave, tipoQuantidade: tipoQuantidade, quantidade: 1));
       }
@@ -273,8 +260,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     final idx = lista.indexWhere((i) => i.id == alvo.id);
     if (idx == -1) return;
     final passo = (alvo.tipoQuantidade == 'KG' || alvo.tipoQuantidade == 'L') ? (delta > 0 ? 0.5 : -0.5) : delta;
-    final novaQtd = alvo.quantidade + passo;
-    if (novaQtd < 0) return;
+    final novaQtd = (alvo.quantidade + passo).clamp(0, double.infinity).toDouble();
     setState(() {
       lista[idx] = alvo.copyWith(quantidade: novaQtd);
       _itens = lista;
@@ -289,8 +275,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
 
   void _renomearCategoria(String antiga, String nova) {
     final chAntiga = chaveCategoria(antiga), chNova = chaveCategoria(nova);
-    final mapa = Map<String, String>.from(_iconesAtuais);
-    mapa.remove(chAntiga);
+    final mapa = Map<String, String>.from(_iconesAtuais)..remove(chAntiga);
     mapa[chNova] = rotuloCategoria(nova);
     _iconesPorLista[_listaAtiva] = mapa;
     final ord = List<String>.from(_ordemAtual);
@@ -299,9 +284,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       ord[idx] = chNova;
       _ordemPorLista[_listaAtiva] = ord;
     }
-    setState(() {
-      _itens = _itens.map((i) => chaveCategoria(i.categoria) == chAntiga ? i.copyWith(categoria: chNova) : i).toList();
-    });
+    setState(() => _itens = _itens.map((i) => chaveCategoria(i.categoria) == chAntiga ? i.copyWith(categoria: chNova) : i).toList());
     _salvarTudo();
   }
 
@@ -349,20 +332,17 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('JSON deve conter "nomeLista" e "categorias".')));
       return;
     }
-    final mapaIcones = <String, String>{};
-    final ordemJson = <String>[];
+    final mapaIcones = <String, String>{}, ordemJson = <String>[];
     final catsJson = dados['categorias'];
     if (catsJson is Map) {
       for (final k in catsJson.keys) {
-        final rot = rotuloCategoria(k.toString());
-        final ch = chaveCategoria(rot);
+        final rot = rotuloCategoria(k.toString()), ch = chaveCategoria(rot);
         mapaIcones[ch] = rot;
         if (!ordemJson.contains(ch)) ordemJson.add(ch);
       }
     }
     for (final item in res.itens) {
-      final rot = rotuloCategoria(item.categoria);
-      final ch = chaveCategoria(rot);
+      final rot = rotuloCategoria(item.categoria), ch = chaveCategoria(rot);
       mapaIcones.putIfAbsent(ch, () => rot);
       if (!ordemJson.contains(ch)) ordemJson.add(ch);
     }
