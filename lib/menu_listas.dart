@@ -288,7 +288,7 @@ class _MenuListasState extends State<MenuListas> {
     for (final item in widget.itens) {
       final chave = _chaveCat(item.categoria);
       agrupados.putIfAbsent(chave, () => []).add(item);
-      _expandidas.putIfAbsent(chave, () => true);
+      _expandidas[chave] ??= true;
     }
     _ordemCats.removeWhere((c) => !agrupados.containsKey(c));
     for (final c in agrupados.keys) {
