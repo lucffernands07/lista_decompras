@@ -14,6 +14,18 @@ import 'tela_login.dart';
 
 bool _firebasePronto = false;
 
+String normalizarCategoria(String valor) {
+  final semEmojis = valor.replaceAll(
+    RegExp(
+      r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]',
+      unicode: true,
+    ),
+    '',
+  );
+  final limpa = semEmojis.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
+  return limpa.isEmpty ? 'GERAL' : limpa;
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -233,7 +245,10 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         decoded.forEach((nome, raw) {
           if (raw is List) {
             carregadas[nome] = raw
-                .map((e) => Itens.fromMap(Map<String, dynamic>.from(e as Map)))
+                .map((e) {
+                  final item = Itens.fromMap(Map<String, dynamic>.from(e as Map));
+                  return item.copyWith(categoria: normalizarCategoria(item.categoria));
+                })
                 .toList();
           }
         });
@@ -263,17 +278,20 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     required String categoria,
     required String tipoQuantidade,
   }) {
-    final cat = categoria.trim().toUpperCase().isEmpty ? 'GERAL' : categoria.trim().toUpperCase();
+    final cat = normalizarCategoria(categoria);
     final lista = List<Itens>.from(_itens);
     final idx = lista.indexWhere(
       (i) =>
           i.nome.toLowerCase() == nome.toLowerCase() &&
-          i.categoria.trim().toUpperCase() == cat &&
+          normalizarCategoria(i.categoria) == cat &&
           i.tipoQuantidade == tipoQuantidade,
     );
     setState(() {
       if (idx != -1) {
-        lista[idx] = lista[idx].copyWith(quantidade: lista[idx].quantidade + 1);
+        lista[idx] = lista[idx].copyWith(
+          categoria: cat,
+          quantidade: lista[idx].quantidade + 1,
+        );
       } else {
         lista.insert(
           0,
@@ -313,11 +331,12 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   }
 
   void _renomearCategoria(String antiga, String nova) {
-    final catNova = nova.trim().toUpperCase();
+    final catAntiga = normalizarCategoria(antiga);
+    final catNova = normalizarCategoria(nova);
     if (catNova.isEmpty) return;
     setState(() {
       _itens = _itens
-          .map((item) => item.categoria.trim().toUpperCase() == antiga.toUpperCase()
+          .map((item) => normalizarCategoria(item.categoria) == catAntiga
               ? item.copyWith(categoria: catNova)
               : item)
           .toList();
@@ -330,7 +349,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     final idx = lista.indexWhere((i) => i.id == alvo.id);
     if (idx == -1) return;
     setState(() {
-      lista[idx] = alvo.copyWith(categoria: novaCategoria.trim().toUpperCase());
+      lista[idx] = alvo.copyWith(categoria: normalizarCategoria(novaCategoria));
       _itens = lista;
     });
     _salvarTudo();
@@ -371,7 +390,9 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     }
     setState(() {
       _tiposQuantidade = res.novosTipos;
-      _listas[res.nomeLista] = res.itens;
+      _listas[res.nomeLista] = res.itens
+          .map((item) => item.copyWith(categoria: normalizarCategoria(item.categoria)))
+          .toList();
       _listaAtiva = res.nomeLista;
       _indiceAtual = 0;
     });
