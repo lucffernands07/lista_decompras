@@ -43,13 +43,12 @@ class MenuListas extends StatefulWidget {
 }
 
 class _MenuListasState extends State<MenuListas> {
-  static const _w = Color(0xFFFFFFFF), _g = Color(0xFFF4F4F5), _gEsc = Color(0xFFD4D4D8), _b = Color(0xFFD4D4D8), _bEsc = Color(0xFF71717A), _t = Color(0xFF52525B), _r = Color(0xFFDC2626);
+  static const _w = Color(0xFFFFFFFF), _g = Color(0xFFF4F4F5), _b = Color(0xFFD4D4D8), _t = Color(0xFF52525B), _r = Color(0xFFDC2626);
   static final _emoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]', unicode: true);
 
   final _ctrlItem = TextEditingController(), _focoItem = FocusNode(), _scroll = ScrollController();
   TextEditingController? _ctrlCat;
   final _exp = <String, bool>{}, _ordem = <String>[], _hist = <String>[];
-  String? _itemArrastandoId;
 
   @override
   void dispose() {
@@ -81,6 +80,14 @@ class _MenuListasState extends State<MenuListas> {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _r, width: 1.5)),
       );
 
+  Widget _proxy(Widget child, int _, Animation<double> __) => Material(
+        elevation: 6,
+        shadowColor: Colors.black26,
+        borderRadius: BorderRadius.circular(12),
+        color: _w,
+        child: child,
+      );
+
   void _add() {
     final n = _nome(_ctrlItem.text);
     if (n.isEmpty) return;
@@ -96,18 +103,15 @@ class _MenuListasState extends State<MenuListas> {
     _ctrlItem.clear();
   }
 
-  Widget _card(Itens i, {bool ativo = false}) => Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: ativo ? _bEsc : _b)),
-        child: CardItemLista(
-          item: i, corFundo: ativo ? _gEsc : _g, corTextoSecundario: _t, corDestaque: _r,
-          aoDiminuir: () => widget.aoAlterarQuantidade(i, -1),
-          aoAumentar: () => widget.aoAlterarQuantidade(i, 1),
-          aoRemover: () => widget.aoRemoverItem(i),
-          aoEditar: () async {
-            final res = await mostrarDialogoEditarItem(context, i, widget.tiposQuantidade);
-            if (res != null && _nome(res.$1).isNotEmpty) widget.aoEditarItem(i, _nome(res.$1), res.$2);
-          },
-        ),
+  Widget _card(Itens i) => CardItemLista(
+        item: i, corFundo: _g, corTextoSecundario: _t, corDestaque: _r,
+        aoDiminuir: () => widget.aoAlterarQuantidade(i, -1),
+        aoAumentar: () => widget.aoAlterarQuantidade(i, 1),
+        aoRemover: () => widget.aoRemoverItem(i),
+        aoEditar: () async {
+          final res = await mostrarDialogoEditarItem(context, i, widget.tiposQuantidade);
+          if (res != null && _nome(res.$1).isNotEmpty) widget.aoEditarItem(i, _nome(res.$1), res.$2);
+        },
       );
 
   Widget _bloco(int idx, String k, List<Itens> lista) {
@@ -148,33 +152,21 @@ class _MenuListasState extends State<MenuListas> {
           physics: const NeverScrollableScrollPhysics(),
           buildDefaultDragHandles: false,
           itemCount: lista.length,
-          proxyDecorator: (child, _, __) => Material(elevation: 8, borderRadius: BorderRadius.circular(12), color: Colors.transparent, child: child),
+          proxyDecorator: _proxy,
+          onReorderStart: (_) => HapticFeedback.mediumImpact(),
           onReorder: (oldI, newI) {
             if (newI > oldI) newI -= 1;
             final itensCat = List<Itens>.from(lista);
             final movido = itensCat.removeAt(oldI);
             final alvo = newI < itensCat.length ? itensCat[newI] : null;
-            setState(() => _itemArrastandoId = null);
             widget.aoReordenarItem?.call(movido, alvo, tit);
           },
           itemBuilder: (_, i) {
             final item = lista[i];
-            final ativo = _itemArrastandoId == item.id;
             return Padding(
               key: ValueKey('item_${item.id}'),
               padding: const EdgeInsets.only(bottom: 8),
-              child: ReorderableDelayedDragStartListener(
-                index: i,
-                child: Listener(
-                  onPointerDown: (_) {
-                    HapticFeedback.mediumImpact();
-                    setState(() => _itemArrastandoId = item.id);
-                  },
-                  onPointerUp: (_) => setState(() => _itemArrastandoId = null),
-                  onPointerCancel: (_) => setState(() => _itemArrastandoId = null),
-                  child: _card(item, ativo: ativo),
-                ),
-              ),
+              child: ReorderableDelayedDragStartListener(index: i, child: _card(item)),
             );
           },
         ),
@@ -273,7 +265,8 @@ class _MenuListasState extends State<MenuListas> {
             : ReorderableListView.builder(
                 scrollController: _scroll,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), buildDefaultDragHandles: false, itemCount: _ordem.length,
-                proxyDecorator: (child, _, __) => Material(elevation: 8, borderRadius: BorderRadius.circular(12), color: Colors.transparent, child: child),
+                proxyDecorator: _proxy,
+                onReorderStart: (_) => HapticFeedback.mediumImpact(),
                 onReorder: (oldI, newI) {
                   setState(() {
                     if (newI > oldI) newI -= 1;
