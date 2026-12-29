@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dialogo_edit.dart';
@@ -44,17 +43,16 @@ class MenuListas extends StatefulWidget {
 }
 
 class _MenuListasState extends State<MenuListas> {
-  static const _w = Color(0xFFFFFFFF), _g = Color(0xFFF4F4F5), _gEscuro = Color(0xFFD4D4D8), _b = Color(0xFFD4D4D8), _bEscuro = Color(0xFF71717A), _t = Color(0xFF52525B), _r = Color(0xFFDC2626);
+  static const _w = Color(0xFFFFFFFF), _g = Color(0xFFF4F4F5), _gEsc = Color(0xFFD4D4D8), _b = Color(0xFFD4D4D8), _bEsc = Color(0xFF71717A), _t = Color(0xFF52525B), _r = Color(0xFFDC2626);
   static final _emoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]', unicode: true);
 
-  final _ctrlItem = TextEditingController(), _focoItem = FocusNode(), _scroll = ScrollController(), _listaKey = GlobalKey();
+  final _ctrlItem = TextEditingController(), _focoItem = FocusNode(), _scroll = ScrollController();
   TextEditingController? _ctrlCat;
-  Timer? _autoScroll;
   final _exp = <String, bool>{}, _ordem = <String>[], _hist = <String>[];
+  String? _itemArrastandoId;
 
   @override
   void dispose() {
-    _autoScroll?.cancel();
     _scroll.dispose();
     _ctrlItem.dispose();
     _focoItem.dispose();
@@ -74,21 +72,6 @@ class _MenuListasState extends State<MenuListas> {
     final p = s.split(' ');
     return p.length > 1 ? p.map((e) => e.isEmpty ? e : '${e[0].toUpperCase()}${e.substring(1)}').join(' ') : s.toLowerCase();
   }
-
-  void _atualizarAutoScroll(DragUpdateDetails d) {
-    final box = _listaKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    final topo = box.localToGlobal(Offset.zero).dy, base = topo + box.size.height, y = d.globalPosition.dy;
-    final dir = y < topo + 48 ? -16.0 : (y >= base - 16 ? 16.0 : 0.0);
-    _autoScroll?.cancel();
-    if (dir == 0) return;
-    _autoScroll = Timer.periodic(const Duration(milliseconds: 28), (_) {
-      if (!_scroll.hasClients) return;
-      _scroll.jumpTo((_scroll.offset + dir).clamp(0.0, _scroll.position.maxScrollExtent));
-    });
-  }
-
-  void _pararAutoScroll() => _autoScroll?.cancel();
 
   InputDecoration _dec(String l, {String? h}) => InputDecoration(
         labelText: l, hintText: h, isDense: true, filled: true, fillColor: _g,
@@ -113,10 +96,10 @@ class _MenuListasState extends State<MenuListas> {
     _ctrlItem.clear();
   }
 
-  Widget _card(Itens i, {Color fundo = _g, Color borda = _b}) => Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: borda)),
+  Widget _card(Itens i, {bool ativo = false}) => Container(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: ativo ? _bEsc : _b)),
         child: CardItemLista(
-          item: i, corFundo: fundo, corTextoSecundario: _t, corDestaque: _r,
+          item: i, corFundo: ativo ? _gEsc : _g, corTextoSecundario: _t, corDestaque: _r,
           aoDiminuir: () => widget.aoAlterarQuantidade(i, -1),
           aoAumentar: () => widget.aoAlterarQuantidade(i, 1),
           aoRemover: () => widget.aoRemoverItem(i),
@@ -127,90 +110,76 @@ class _MenuListasState extends State<MenuListas> {
         ),
       );
 
-  Widget _alvoSlot(Itens? alvo, String tit, {bool expandido = false}) => DragTarget<Itens>(
-        onWillAcceptWithDetails: (d) => alvo == null || d.data.id != alvo.id,
-        onAcceptWithDetails: (d) {
-          _pararAutoScroll();
-          widget.aoReordenarItem?.call(d.data, alvo, tit);
-        },
-        builder: (_, cand, __) {
-          final ativo = cand.isNotEmpty;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            height: ativo ? 56 : (expandido ? 8 : 6),
-            margin: EdgeInsets.only(bottom: ativo ? 6 : 2),
-            decoration: ativo
-                ? BoxDecoration(color: _r.withOpacity(0.10), borderRadius: BorderRadius.circular(10), border: Border.all(color: _r, width: 1.5))
-                : null,
-            alignment: Alignment.center,
-            child: ativo ? const Text('Soltar aqui', style: TextStyle(color: _r, fontWeight: FontWeight.w700, fontSize: 12)) : null,
-          );
-        },
-      );
-
   Widget _bloco(int idx, String k, List<Itens> lista) {
     final aberto = _exp[k] ?? false, tit = _rot(k);
     void alt() => setState(() => _exp[k] = !aberto);
-    return DragTarget<Itens>(
-      key: ValueKey('drag_cat_$k'),
-      onWillAcceptWithDetails: (d) => _ch(d.data.categoria) != k,
-      onAcceptWithDetails: (d) {
-        _pararAutoScroll();
-        setState(() => _exp[k] = true);
-        widget.aoMoverItemCategoria(d.data, tit);
-      },
-      builder: (_, cand, __) => Container(
-        color: cand.isNotEmpty ? _r.withOpacity(0.08) : Colors.transparent,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(children: [
-              ReorderableDragStartListener(index: idx, child: const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.drag_indicator, size: 18, color: _t))),
-              Expanded(child: InkWell(onTap: alt, child: Text('$tit (${lista.length})', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 22, letterSpacing: 0.3)))),
-              IconButton(
-                onPressed: () async {
-                  final raw = await mostrarDialogoEditarCategoria(context, tit);
-                  if (raw == null) return;
-                  final nk = _ch(raw);
-                  if (nk == k && tit == raw.trim().toUpperCase()) return;
-                  final e = _exp.remove(k) ?? false, pos = _ordem.indexOf(k);
-                  setState(() {
-                    _exp[nk] = e;
-                    if (pos != -1) _ordem[pos] = nk;
-                  });
-                  widget.aoRenomearCategoria(k, raw);
-                },
-                visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                icon: const Icon(Icons.edit, size: 17, color: _t),
-              ),
-              IconButton(
-                onPressed: alt, visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                icon: Icon(aberto ? Icons.expand_less : Icons.expand_more, size: 20, color: aberto ? _r : _t),
-              ),
-            ]),
+
+    return Column(key: ValueKey('cat_$k'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          ReorderableDragStartListener(index: idx, child: const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.drag_indicator, size: 18, color: _t))),
+          Expanded(child: InkWell(onTap: alt, child: Text('$tit (${lista.length})', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 22, letterSpacing: 0.3)))),
+          IconButton(
+            onPressed: () async {
+              final raw = await mostrarDialogoEditarCategoria(context, tit);
+              if (raw == null) return;
+              final nk = _ch(raw);
+              if (nk == k && tit == raw.trim().toUpperCase()) return;
+              final e = _exp.remove(k) ?? false, pos = _ordem.indexOf(k);
+              setState(() {
+                _exp[nk] = e;
+                if (pos != -1) _ordem[pos] = nk;
+              });
+              widget.aoRenomearCategoria(k, raw);
+            },
+            visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            icon: const Icon(Icons.edit, size: 17, color: _t),
           ),
-          if (aberto) ...[
-            for (final i in lista) ...[
-              _alvoSlot(i, tit),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: LongPressDraggable<Itens>(
-                  data: i,
-                  onDragStarted: () => HapticFeedback.mediumImpact(),
-                  onDragUpdate: _atualizarAutoScroll,
-                  onDragEnd: (_) => _pararAutoScroll(),
-                  feedback: Material(elevation: 8, borderRadius: BorderRadius.circular(12), child: SizedBox(width: 290, child: _card(i, fundo: _gEscuro, borda: _bEscuro))),
-                  childWhenDragging: Opacity(opacity: 0.45, child: _card(i, fundo: _gEscuro, borda: _bEscuro)),
-                  child: _card(i),
-                ),
-              ),
-            ],
-            _alvoSlot(null, tit, expandido: true),
-          ],
-          const Divider(height: 1, color: _b),
+          IconButton(
+            onPressed: alt, visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            icon: Icon(aberto ? Icons.expand_less : Icons.expand_more, size: 20, color: aberto ? _r : _t),
+          ),
         ]),
       ),
-    );
+      if (aberto)
+        ReorderableListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          itemCount: lista.length,
+          proxyDecorator: (child, _, __) => Material(elevation: 8, borderRadius: BorderRadius.circular(12), color: Colors.transparent, child: child),
+          onReorder: (oldI, newI) {
+            if (newI > oldI) newI -= 1;
+            final itensCat = List<Itens>.from(lista);
+            final movido = itensCat.removeAt(oldI);
+            final alvo = newI < itensCat.length ? itensCat[newI] : null;
+            setState(() => _itemArrastandoId = null);
+            widget.aoReordenarItem?.call(movido, alvo, tit);
+          },
+          itemBuilder: (_, i) {
+            final item = lista[i];
+            final ativo = _itemArrastandoId == item.id;
+            return Padding(
+              key: ValueKey('item_${item.id}'),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ReorderableDelayedDragStartListener(
+                index: i,
+                child: Listener(
+                  onPointerDown: (_) {
+                    HapticFeedback.mediumImpact();
+                    setState(() => _itemArrastandoId = item.id);
+                  },
+                  onPointerUp: (_) => setState(() => _itemArrastandoId = null),
+                  onPointerCancel: (_) => setState(() => _itemArrastandoId = null),
+                  child: _card(item, ativo: ativo),
+                ),
+              ),
+            );
+          },
+        ),
+      const Divider(height: 1, color: _b),
+    ]);
   }
 
   @override
@@ -299,12 +268,12 @@ class _MenuListasState extends State<MenuListas> {
       ),
       const Divider(height: 1, color: _b),
       Expanded(
-        key: _listaKey,
         child: _ordem.isEmpty
             ? const Center(child: Text('Nenhum item na lista.\nAdicione pelo campo itens.', textAlign: TextAlign.center, style: TextStyle(color: _t)))
             : ReorderableListView.builder(
                 scrollController: _scroll,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), buildDefaultDragHandles: false, itemCount: _ordem.length,
+                proxyDecorator: (child, _, __) => Material(elevation: 8, borderRadius: BorderRadius.circular(12), color: Colors.transparent, child: child),
                 onReorder: (oldI, newI) {
                   setState(() {
                     if (newI > oldI) newI -= 1;
