@@ -18,6 +18,7 @@ class MenuListas extends StatefulWidget {
   final ValueChanged<Itens> aoRemoverItem;
   final void Function(String categoriaAntiga, String categoriaNova) aoRenomearCategoria;
   final void Function(Itens item, String novaCategoria) aoMoverItemCategoria;
+  final void Function(Itens arrastado, Itens? alvo, String categoriaDestino)? aoReordenarItem;
   final void Function(Itens item, String novoNome, String novoTipoQuantidade) aoEditarItem;
 
   const MenuListas({
@@ -34,6 +35,7 @@ class MenuListas extends StatefulWidget {
     required this.aoRemoverItem,
     required this.aoRenomearCategoria,
     required this.aoMoverItemCategoria,
+    this.aoReordenarItem,
     required this.aoEditarItem,
   });
 
@@ -76,11 +78,8 @@ class _MenuListasState extends State<MenuListas> {
   void _atualizarAutoScroll(DragUpdateDetails d) {
     final box = _listaKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
-    final topo = box.localToGlobal(Offset.zero).dy, base = topo + box.size.height;
-    final y = d.globalPosition.dy;
-    double dir = 0;
-    if (y < topo + 48) dir = -16;
-    else if (y >= base - 16) dir = 16;
+    final topo = box.localToGlobal(Offset.zero).dy, base = topo + box.size.height, y = d.globalPosition.dy;
+    final dir = y < topo + 48 ? -16.0 : (y >= base - 16 ? 16.0 : 0.0);
     _autoScroll?.cancel();
     if (dir == 0) return;
     _autoScroll = Timer.periodic(const Duration(milliseconds: 28), (_) {
@@ -128,6 +127,27 @@ class _MenuListasState extends State<MenuListas> {
         ),
       );
 
+  Widget _alvoSlot(Itens? alvo, String tit, {bool expandido = false}) => DragTarget<Itens>(
+        onWillAcceptWithDetails: (d) => alvo == null || d.data.id != alvo.id,
+        onAcceptWithDetails: (d) {
+          _pararAutoScroll();
+          widget.aoReordenarItem?.call(d.data, alvo, tit);
+        },
+        builder: (_, cand, __) {
+          final ativo = cand.isNotEmpty;
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            height: ativo ? 56 : (expandido ? 8 : 6),
+            margin: EdgeInsets.only(bottom: ativo ? 6 : 2),
+            decoration: ativo
+                ? BoxDecoration(color: _r.withOpacity(0.10), borderRadius: BorderRadius.circular(10), border: Border.all(color: _r, width: 1.5))
+                : null,
+            alignment: Alignment.center,
+            child: ativo ? const Text('Soltar aqui', style: TextStyle(color: _r, fontWeight: FontWeight.w700, fontSize: 12)) : null,
+          );
+        },
+      );
+
   Widget _bloco(int idx, String k, List<Itens> lista) {
     final aberto = _exp[k] ?? false, tit = _rot(k);
     void alt() => setState(() => _exp[k] = !aberto);
@@ -169,10 +189,11 @@ class _MenuListasState extends State<MenuListas> {
               ),
             ]),
           ),
-          if (aberto)
-            for (final i in lista)
+          if (aberto) ...[
+            for (final i in lista) ...[
+              _alvoSlot(i, tit),
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: 4),
                 child: LongPressDraggable<Itens>(
                   data: i,
                   onDragStarted: () => HapticFeedback.mediumImpact(),
@@ -183,6 +204,9 @@ class _MenuListasState extends State<MenuListas> {
                   child: _card(i),
                 ),
               ),
+            ],
+            _alvoSlot(null, tit, expandido: true),
+          ],
           const Divider(height: 1, color: _b),
         ]),
       ),
