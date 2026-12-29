@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'dialogo_edit.dart';
 import 'item_lista.dart';
@@ -43,12 +44,15 @@ class _MenuListasState extends State<MenuListas> {
   static const _w = Color(0xFFFFFFFF), _g = Color(0xFFF4F4F5), _b = Color(0xFFD4D4D8), _t = Color(0xFF52525B), _r = Color(0xFFDC2626);
   static final _emoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]', unicode: true);
 
-  final _ctrlItem = TextEditingController(), _focoItem = FocusNode();
+  final _ctrlItem = TextEditingController(), _focoItem = FocusNode(), _scroll = ScrollController();
   TextEditingController? _ctrlCat;
+  Timer? _autoScroll;
   final _exp = <String, bool>{}, _ordem = <String>[], _hist = <String>[];
 
   @override
   void dispose() {
+    _autoScroll?.cancel();
+    _scroll.dispose();
     _ctrlItem.dispose();
     _focoItem.dispose();
     super.dispose();
@@ -67,6 +71,22 @@ class _MenuListasState extends State<MenuListas> {
     final p = s.split(' ');
     return p.length > 1 ? p.map((e) => e.isEmpty ? e : '${e[0].toUpperCase()}${e.substring(1)}').join(' ') : s.toLowerCase();
   }
+
+  void _atualizarAutoScroll(DragUpdateDetails d, double altura) {
+    const borda = 72.0;
+    double dir = 0;
+    if (d.globalPosition.dy < borda + 130) dir = -14;
+    else if (d.globalPosition.dy > altura - borda) dir = 14;
+    _autoScroll?.cancel();
+    if (dir == 0) return;
+    _autoScroll = Timer.periodic(const Duration(milliseconds: 30), (_) {
+      if (!_scroll.hasClients) return;
+      final alvo = (_scroll.offset + dir).clamp(0.0, _scroll.position.maxScrollExtent);
+      _scroll.jumpTo(alvo);
+    });
+  }
+
+  void _pararAutoScroll() => _autoScroll?.cancel();
 
   InputDecoration _dec(String l, {String? h}) => InputDecoration(
         labelText: l, hintText: h, isDense: true, filled: true, fillColor: _g,
@@ -102,18 +122,19 @@ class _MenuListasState extends State<MenuListas> {
         },
       );
 
-  Widget _bloco(int idx, String k, List<Itens> lista) {
+  Widget _bloco(int idx, String k, List<Itens> lista, double alturaTela) {
     final aberto = _exp[k] ?? false, tit = _rot(k);
     void alt() => setState(() => _exp[k] = !aberto);
     return DragTarget<Itens>(
       key: ValueKey('drag_cat_$k'),
-      onWillAccept: (i) => i != null && _ch(i.categoria) != k,
-      onAccept: (i) {
+      onWillAcceptWithDetails: (d) => _ch(d.data.categoria) != k,
+      onAcceptWithDetails: (d) {
+        _pararAutoScroll();
         setState(() => _exp[k] = true);
-        widget.aoMoverItemCategoria(i, tit);
+        widget.aoMoverItemCategoria(d.data, tit);
       },
       builder: (_, cand, __) => Container(
-        color: cand.isNotEmpty ? _r.withOpacity(0.06) : Colors.transparent,
+        color: cand.isNotEmpty ? _r.withOpacity(0.08) : Colors.transparent,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -148,6 +169,8 @@ class _MenuListasState extends State<MenuListas> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: LongPressDraggable<Itens>(
                   data: i,
+                  onDragUpdate: (d) => _atualizarAutoScroll(d, alturaTela),
+                  onDragEnd: (_) => _pararAutoScroll(),
                   feedback: Material(elevation: 4, borderRadius: BorderRadius.circular(8), child: SizedBox(width: 280, child: _card(i))),
                   childWhenDragging: Opacity(opacity: 0.4, child: _card(i)),
                   child: _card(i),
@@ -172,10 +195,10 @@ class _MenuListasState extends State<MenuListas> {
       final k = _ch(c);
       if (grupos.containsKey(k) && !_ordem.contains(k)) _ordem.add(k);
     }
-
     final vistas = <String>{};
     final cats = [for (final c in [..._ordem, ...widget.itens.map((e) => e.categoria)]) if (vistas.add(_ch(c))) _rot(c)];
     final tipo = widget.tiposQuantidade.contains(widget.tipoSelecionado) ? widget.tipoSelecionado : widget.tiposQuantidade.first;
+    final alturaTela = MediaQuery.sizeOf(context).height;
 
     return Column(children: [
       Container(
@@ -249,6 +272,7 @@ class _MenuListasState extends State<MenuListas> {
         child: _ordem.isEmpty
             ? const Center(child: Text('Nenhum item na lista.\nAdicione pelo campo itens.', textAlign: TextAlign.center, style: TextStyle(color: _t)))
             : ReorderableListView.builder(
+                scrollController: _scroll,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), buildDefaultDragHandles: false, itemCount: _ordem.length,
                 onReorder: (oldI, newI) {
                   setState(() {
@@ -257,7 +281,7 @@ class _MenuListasState extends State<MenuListas> {
                   });
                   widget.aoReordenarCategorias?.call(List<String>.from(_ordem));
                 },
-                itemBuilder: (_, i) => _bloco(i, _ordem[i], grupos[_ordem[i]]!),
+                itemBuilder: (_, i) => _bloco(i, _ordem[i], grupos[_ordem[i]]!, alturaTela),
               ),
       ),
     ]);
