@@ -64,6 +64,18 @@ class _MenuListasState extends State<MenuListas> {
     super.dispose();
   }
 
+  String _normalizarCat(String valor) {
+    final semEmojis = valor.replaceAll(
+      RegExp(
+        r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]',
+        unicode: true,
+      ),
+      '',
+    );
+    final limpa = semEmojis.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
+    return limpa.isEmpty ? 'GERAL' : limpa;
+  }
+
   String _formatarNome(String bruto) {
     final limpo = bruto.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (limpo.isEmpty) return '';
@@ -91,11 +103,24 @@ class _MenuListasState extends State<MenuListas> {
     });
   }
 
+  List<String> _categoriasDisponiveis() {
+    final vistas = <String>{};
+    final resultado = <String>[];
+    for (final c in _ordemCats) {
+      final norm = _normalizarCat(c);
+      if (vistas.add(norm)) resultado.add(norm);
+    }
+    for (final item in widget.itens) {
+      final norm = _normalizarCat(item.categoria);
+      if (vistas.add(norm)) resultado.add(norm);
+    }
+    return resultado;
+  }
+
   void _enviarItem() {
     final nome = _formatarNome(_ctrlItem.text);
     if (nome.isEmpty) return;
-    final catRaw = _ctrlCat.text.trim().toUpperCase();
-    final cat = catRaw.isEmpty ? 'GERAL' : catRaw;
+    final cat = _normalizarCat(_ctrlCat.text);
     final tipo = widget.tiposQuantidade.contains(widget.tipoSelecionado)
         ? widget.tipoSelecionado
         : widget.tiposQuantidade.first;
@@ -125,7 +150,7 @@ class _MenuListasState extends State<MenuListas> {
   Future<void> _editarCat(String atual) async {
     final novoRaw = await mostrarDialogoEditarCategoria(context, atual);
     if (novoRaw == null) return;
-    final novo = novoRaw.trim().toUpperCase();
+    final novo = _normalizarCat(novoRaw);
     if (novo.isEmpty || novo == atual) return;
     final exp = _expandidas.remove(atual) ?? true;
     final idx = _ordemCats.indexOf(atual);
@@ -165,6 +190,73 @@ class _MenuListasState extends State<MenuListas> {
         borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: _vermelho, width: 1.5),
       ),
+    );
+  }
+
+  Widget _campoCategoriaAutocomplete() {
+    final categorias = _categoriasDisponiveis();
+
+    return Autocomplete<String>(
+      optionsBuilder: (TextEditingValue valor) {
+        final busca = _normalizarCat(valor.text);
+        if (valor.text.trim().isEmpty) return categorias;
+        final iniciais = categorias.where((c) => c.startsWith(busca)).toList();
+        final trechos = categorias
+            .where((c) => !c.startsWith(busca) && c.contains(busca))
+            .toList();
+        return [...iniciais, ...trechos];
+      },
+      onSelected: (selecionada) {
+        _definirTexto(_ctrlCat, selecionada);
+      },
+      fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+        if (controller.text != _ctrlCat.text) {
+          controller.value = _ctrlCat.value;
+        }
+        return TextField(
+          controller: controller,
+          focusNode: focusNode,
+          textCapitalization: TextCapitalization.characters,
+          decoration: _decoracao('Categoria', hint: 'GERAL'),
+          onChanged: (texto) {
+            _ctrlCat.value = controller.value;
+          },
+          onSubmitted: (_) => onFieldSubmitted(),
+        );
+      },
+      optionsViewBuilder: (context, onSelected, options) {
+        final lista = options.toList();
+        return Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 4,
+            borderRadius: BorderRadius.circular(10),
+            color: _branco,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200, maxWidth: 280),
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                itemCount: lista.length,
+                itemBuilder: (_, i) {
+                  final opcao = lista[i];
+                  return ListTile(
+                    dense: true,
+                    title: Text(
+                      opcao,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    onTap: () => onSelected(opcao),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -279,13 +371,7 @@ class _MenuListasState extends State<MenuListas> {
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _ctrlCat,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: _decoracao('Categoria', hint: 'GERAL'),
-                ),
-              ),
+              Expanded(child: _campoCategoriaAutocomplete()),
               const SizedBox(width: 6),
               SizedBox(
                 width: 96,
@@ -342,7 +428,7 @@ class _MenuListasState extends State<MenuListas> {
     return DragTarget<Itens>(
       key: ValueKey('drag_cat_$cat'),
       onWillAccept: (item) =>
-          item != null && item.categoria.trim().toUpperCase() != cat,
+          item != null && _normalizarCat(item.categoria) != cat,
       onAccept: (item) {
         setState(() => _expandidas[cat] = true);
         widget.aoMoverItemCategoria(item, cat);
@@ -457,8 +543,7 @@ class _MenuListasState extends State<MenuListas> {
   Widget build(BuildContext context) {
     final Map<String, List<Itens>> agrupados = {};
     for (final item in widget.itens) {
-      final catRaw = item.categoria.trim().toUpperCase();
-      final cat = catRaw.isEmpty ? 'GERAL' : catRaw;
+      final cat = _normalizarCat(item.categoria);
       agrupados.putIfAbsent(cat, () => []).add(item);
       _expandidas.putIfAbsent(cat, () => true);
     }
@@ -496,12 +581,4 @@ class _MenuListasState extends State<MenuListas> {
                     });
                   },
                   itemBuilder: (_, index) {
-                    final cat = _ordemCats[index];
-                    return _blocoCategoria(index, cat, agrupados[cat]!);
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-}
+                    final cat = _ordemCa
