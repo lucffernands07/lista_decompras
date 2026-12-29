@@ -97,7 +97,7 @@ class _MenuListasState extends State<MenuListas> {
     if (novoRaw == null) return;
     final chNova = _chaveCat(novoRaw);
     if (chNova == chaveAtual && _rotuloCat(chaveAtual) == novoRaw.trim().toUpperCase()) return;
-    final exp = _expandidas.remove(chaveAtual) ?? true;
+    final exp = _expandidas.remove(chaveAtual) ?? false;
     final idx = _ordemCats.indexOf(chaveAtual);
     setState(() {
       _expandidas[chNova] = exp;
@@ -230,7 +230,7 @@ class _MenuListasState extends State<MenuListas> {
   }
 
   Widget _blocoCategoria(int index, String chave, List<Itens> listaCat) {
-    final expandida = _expandidas[chave] ?? true;
+    final expandida = _expandidas[chave] ?? false;
     void alternar() => setState(() => _expandidas[chave] = !expandida);
     final titulo = _rotuloCat(chave);
 
@@ -288,7 +288,7 @@ class _MenuListasState extends State<MenuListas> {
     for (final item in widget.itens) {
       final chave = _chaveCat(item.categoria);
       agrupados.putIfAbsent(chave, () => []).add(item);
-      _expandidas[chave] ??= true;
+      _expandidas[chave] ??= false;
     }
     _ordemCats.removeWhere((c) => !agrupados.containsKey(c));
     for (final c in agrupados.keys) {
