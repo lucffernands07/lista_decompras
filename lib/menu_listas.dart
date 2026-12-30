@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'dialogo_edit.dart';
+import 'hapticos.dart';
 import 'item_lista.dart';
 import 'itens.dart';
 
@@ -110,8 +110,14 @@ class _MenuListasState extends State<MenuListas> {
           corFundo: _g,
           corTextoSecundario: _t,
           corDestaque: _r,
-          aoDiminuir: () => widget.aoAlterarQuantidade(i, -1),
-          aoAumentar: () => widget.aoAlterarQuantidade(i, 1),
+          aoDiminuir: () {
+            Hapticos.quantidadeItem();
+            widget.aoAlterarQuantidade(i, -1);
+          },
+          aoAumentar: () {
+            Hapticos.quantidadeItem();
+            widget.aoAlterarQuantidade(i, 1);
+          },
           aoRemover: () => widget.aoRemoverItem(i),
           aoEditar: () async {
             final res = await mostrarDialogoEditarItem(context, i, widget.tiposQuantidade);
@@ -164,7 +170,7 @@ class _MenuListasState extends State<MenuListas> {
           buildDefaultDragHandles: false,
           itemCount: lista.length,
           proxyDecorator: _proxy,
-          onReorderStart: (_) => HapticFeedback.mediumImpact(),
+          onReorderStart: (_) => Hapticos.liberarArraste(),
           onReorder: (oldI, newI) {
             if (newI > oldI) newI -= 1;
             final itensCat = List<Itens>.from(lista);
@@ -281,7 +287,7 @@ class _MenuListasState extends State<MenuListas> {
                 buildDefaultDragHandles: false,
                 itemCount: _ordem.length,
                 proxyDecorator: _proxy,
-                onReorderStart: (_) => HapticFeedback.mediumImpact(),
+                onReorderStart: (_) => Hapticos.liberarArraste(),
                 onReorder: (oldI, newI) {
                   setState(() {
                     if (newI > oldI) newI -= 1;
