@@ -16,13 +16,10 @@ class Hapticos {
     } catch (_) {}
   }
 
-  /// Botões numéricos e de operação da calculadora
   static void teclaCalculadora({bool operador = false}) =>
       _pulso(operador ? 18 : 10, operador ? HapticFeedback.lightImpact : HapticFeedback.selectionClick);
 
-  /// Botões + e - de quantidade do item
   static void quantidadeItem() => _pulso(12, HapticFeedback.selectionClick);
 
-  /// Liberação para arrastar categoria ou item
   static void liberarArraste() => _pulso(24, HapticFeedback.mediumImpact);
 }
