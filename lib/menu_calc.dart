@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'hapticos.dart';
 
 class menu_calc extends StatefulWidget {
   const menu_calc({super.key});
@@ -55,17 +56,9 @@ class _menu_calcState extends State<menu_calc> {
 
   Future<void> _salvarEstado({bool registrarTotal = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _chaveEstado,
-      jsonEncode({'expressao': _expressao, 'resultado': _resultado}),
-    );
-    if (registrarTotal &&
-        _resultado != 'Erro' &&
-        double.tryParse(_resultado) != null) {
-      final atualizado = [
-        _resultado,
-        ..._historico.where((v) => v != _resultado),
-      ].take(3).toList();
+    await prefs.setString(_chaveEstado, jsonEncode({'expressao': _expressao, 'resultado': _resultado}));
+    if (registrarTotal && _resultado != 'Erro' && double.tryParse(_resultado) != null) {
+      final atualizado = [_resultado, ..._historico.where((v) => v != _resultado)].take(3).toList();
       _historico = atualizado;
       await prefs.setStringList(_chaveHistorico, atualizado);
     }
@@ -85,22 +78,15 @@ class _menu_calcState extends State<menu_calc> {
     if (arredondado == arredondado.roundToDouble()) {
       return arredondado.toInt().toString();
     }
-    return arredondado
-        .toString()
-        .replaceFirst(RegExp(r'0+$'), '')
-        .replaceFirst(RegExp(r'\.$'), '');
+    return arredondado.toString().replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
   }
 
-  double? _avaliarExpressao(
-    String expr, {
-    bool ignorarOperadorFinal = false,
-  }) {
+  double? _avaliarExpressao(String expr, {bool ignorarOperadorFinal = false}) {
     var limpa = expr.replaceAll(' ', '');
     if (limpa.isEmpty) return 0;
 
     if (ignorarOperadorFinal) {
-      while (limpa.isNotEmpty &&
-          ['+', '-', '*', '/', '('].contains(limpa[limpa.length - 1])) {
+      while (limpa.isNotEmpty && ['+', '-', '*', '/', '('].contains(limpa[limpa.length - 1])) {
         limpa = limpa.substring(0, limpa.length - 1);
       }
       if (limpa.isEmpty) return 0;
@@ -110,8 +96,7 @@ class _menu_calcState extends State<menu_calc> {
 
     final abertos = '('.allMatches(limpa).length;
     final fechados = ')'.allMatches(limpa).length;
-    final balanceada =
-        fechados > abertos ? limpa : '$limpa${')' * (abertos - fechados)}';
+    final balanceada = fechados > abertos ? limpa : '$limpa${')' * (abertos - fechados)}';
 
     final tokens = <String>[];
     final buffer = StringBuffer();
@@ -119,10 +104,7 @@ class _menu_calcState extends State<menu_calc> {
     for (var i = 0; i < balanceada.length; i++) {
       final ch = balanceada[i];
       final ehDigitoOuPonto = RegExp(r'[0-9.]').hasMatch(ch);
-      final ehMenosUnario = ch == '-' &&
-          (tokens.isEmpty ||
-              ['+', '-', '*', '/', '('].contains(tokens.last)) &&
-          buffer.isEmpty;
+      final ehMenosUnario = ch == '-' && (tokens.isEmpty || ['+', '-', '*', '/', '('].contains(tokens.last)) && buffer.isEmpty;
 
       if (ehDigitoOuPonto || ehMenosUnario) {
         buffer.write(ch);
@@ -131,9 +113,7 @@ class _menu_calcState extends State<menu_calc> {
           tokens.add(buffer.toString());
           buffer.clear();
         }
-        if (ch == '(' &&
-            tokens.isNotEmpty &&
-            (double.tryParse(tokens.last) != null || tokens.last == ')')) {
+        if (ch == '(' && tokens.isNotEmpty && (double.tryParse(tokens.last) != null || tokens.last == ')')) {
           tokens.add('*');
         }
         tokens.add(ch);
@@ -158,9 +138,7 @@ class _menu_calcState extends State<menu_calc> {
         if (operadores.isEmpty) return null;
         operadores.removeLast();
       } else if (precedencia.containsKey(t)) {
-        while (operadores.isNotEmpty &&
-            precedencia.containsKey(operadores.last) &&
-            precedencia[operadores.last]! >= precedencia[t]!) {
+        while (operadores.isNotEmpty && precedencia.containsKey(operadores.last) && precedencia[operadores.last]! >= precedencia[t]!) {
           saida.add(operadores.removeLast());
         }
         operadores.add(t);
@@ -201,10 +179,11 @@ class _menu_calcState extends State<menu_calc> {
   }
 
   void _adicionarTexto(String texto) {
+    final ehSinal = _operadores.contains(texto);
+    Hapticos.teclaCalculadora(operador: ehSinal);
     setState(() {
       if (_expressao == 'Erro') _expressao = '';
 
-      final ehSinal = _operadores.contains(texto);
       if (ehSinal && _expressao.isNotEmpty) {
         final ultimo = _expressao[_expressao.length - 1];
         if (_operadores.contains(ultimo)) {
@@ -224,6 +203,7 @@ class _menu_calcState extends State<menu_calc> {
   }
 
   void _apagarDigito() {
+    Hapticos.teclaCalculadora(operador: true);
     if (_expressao.isEmpty) return;
     setState(() {
       _expressao = _expressao.substring(0, _expressao.length - 1);
@@ -233,6 +213,7 @@ class _menu_calcState extends State<menu_calc> {
   }
 
   void _limparTudo() {
+    Hapticos.teclaCalculadora(operador: true);
     setState(() {
       _expressao = '';
       _resultado = '0';
@@ -241,6 +222,7 @@ class _menu_calcState extends State<menu_calc> {
   }
 
   void _calcularIgual() {
+    Hapticos.teclaCalculadora(operador: true);
     if (_expressao.isEmpty) return;
     final val = _avaliarExpressao(_expressao, ignorarOperadorFinal: false);
     setState(() {
@@ -257,6 +239,7 @@ class _menu_calcState extends State<menu_calc> {
   }
 
   void _usarTotalDoHistorico(String valor) {
+    Hapticos.teclaCalculadora();
     setState(() {
       _expressao = valor;
       _resultado = valor;
@@ -266,6 +249,7 @@ class _menu_calcState extends State<menu_calc> {
   }
 
   Future<void> _abrirHistorico() async {
+    Hapticos.teclaCalculadora();
     final escolhido = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -278,13 +262,7 @@ class _menu_calcState extends State<menu_calc> {
                   for (var i = 0; i < _historico.length; i++)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        _historico[i],
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      title: Text(_historico[i], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                       subtitle: i == 0 ? const Text('mais recente') : null,
                       trailing: FilledButton.tonal(
                         onPressed: () => Navigator.of(ctx).pop(_historico[i]),
@@ -294,10 +272,7 @@ class _menu_calcState extends State<menu_calc> {
                 ],
               ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('FECHAR'),
-          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('FECHAR')),
         ],
       ),
     );
@@ -322,14 +297,9 @@ class _menu_calcState extends State<menu_calc> {
           style: FilledButton.styleFrom(
             backgroundColor: fundo,
             foregroundColor: texto,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             padding: EdgeInsets.zero,
-            textStyle: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
+            textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           ),
           child: Text(rotulo),
         ),
@@ -356,12 +326,9 @@ class _menu_calcState extends State<menu_calc> {
     const corBotaoC = Color(0xFFDC2626);
     const corTextoBotaoC = Colors.white;
     final corAcao = escuro ? const Color(0xFF4A252B) : const Color(0xFFFFE2E6);
-    final corTextoAcao =
-        escuro ? const Color(0xFFFFB3BE) : const Color(0xFFB4233C);
-    final corParentese =
-        escuro ? const Color(0xFF213A4A) : const Color(0xFFDDF1FF);
-    final corTextoPar =
-        escuro ? const Color(0xFF9CD7FF) : const Color(0xFF0B5A8A);
+    final corTextoAcao = escuro ? const Color(0xFFFFB3BE) : const Color(0xFFB4233C);
+    final corParentese = escuro ? const Color(0xFF213A4A) : const Color(0xFFDDF1FF);
+    final corTextoPar = escuro ? const Color(0xFF9CD7FF) : const Color(0xFF0B5A8A);
     const corOperador = Color(0xFF111111);
     const corIgual = Color(0xFF2563EB);
     const corMais = Color(0xFF16A34A);
@@ -374,12 +341,8 @@ class _menu_calcState extends State<menu_calc> {
             Expanded(
               child: Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                decoration: BoxDecoration(
-                  color: corVisor,
-                  borderRadius: BorderRadius.circular(24),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                decoration: BoxDecoration(color: corVisor, borderRadius: BorderRadius.circular(24)),
                 child: Column(
                   children: [
                     Expanded(
@@ -392,12 +355,7 @@ class _menu_calcState extends State<menu_calc> {
                             child: Text(
                               _expressao.isEmpty ? ' ' : _expressao,
                               textAlign: TextAlign.right,
-                              style: TextStyle(
-                                fontSize: 19,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
+                              style: TextStyle(fontSize: 19, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ),
                         ),
@@ -412,21 +370,11 @@ class _menu_calcState extends State<menu_calc> {
                           onPressed: _abrirHistorico,
                           style: TextButton.styleFrom(
                             foregroundColor: Colors.black,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 4,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          child: const Text(
-                            'Histórico',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.black,
-                            ),
-                          ),
+                          child: const Text('Histórico', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
                         ),
                         Expanded(
                           child: Text(
@@ -434,10 +382,7 @@ class _menu_calcState extends State<menu_calc> {
                             maxLines: 1,
                             textAlign: TextAlign.right,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 40,
-                              fontWeight: FontWeight.w800,
-                            ),
+                            style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
                           ),
                         ),
                       ],
