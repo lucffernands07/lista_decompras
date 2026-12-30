@@ -313,14 +313,15 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     _salvarTudo();
   }
 
-  void _editarItem(Itens alvo, String novoNome, String novoTipo) {
+  void _editarItem(Itens alvo, String novoNome, String novoTipo, {double? novaQuantidade}) {
     final lista = List<Itens>.from(_itens);
     final idx = lista.indexWhere((i) => i.id == alvo.id);
+    final qtd = (novaQuantidade ?? alvo.quantidade).clamp(0, double.infinity).toDouble();
     setState(() {
       if (idx != -1) {
-        lista[idx] = alvo.copyWith(nome: novoNome, tipoQuantidade: novoTipo);
+        lista[idx] = alvo.copyWith(nome: novoNome, tipoQuantidade: novoTipo, quantidade: qtd);
       } else {
-        lista.insert(0, alvo.copyWith(nome: novoNome, tipoQuantidade: novoTipo));
+        lista.insert(0, alvo.copyWith(nome: novoNome, tipoQuantidade: novoTipo, quantidade: qtd));
       }
       _itens = lista;
     });
@@ -443,7 +444,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         },
         aoImportarJson: _importarJson,
         aoRenomearCategoria: _renomearCategoria,
-        aoEditarItem: _editarItem,
+        aoEditarItem: (item, nome, tipo) => _editarItem(item, nome, tipo),
         aoRemoverItem: _removerItem,
         aoLogoff: _sairContaGoogle,
       ),
