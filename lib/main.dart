@@ -238,6 +238,20 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     _salvarTudo();
   }
 
+  int _indiceAlvo(List<Itens> lista, Itens alvo) {
+    if (alvo.id.isNotEmpty) {
+      final idx = lista.indexWhere((i) => i.id == alvo.id);
+      if (idx != -1) return idx;
+    }
+    return lista.indexWhere(
+      (i) =>
+          i.nome == alvo.nome &&
+          chaveCategoria(i.categoria) == chaveCategoria(alvo.categoria) &&
+          i.tipoQuantidade == alvo.tipoQuantidade &&
+          i.quantidade == alvo.quantidade,
+    );
+  }
+
   void _adicionarItem({required String nome, required String categoria, required String tipoQuantidade}) {
     final chave = chaveCategoria(categoria);
     _registrarRotulo(_listaAtiva, categoria);
@@ -257,19 +271,26 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
 
   void _alterarQuantidade(Itens alvo, double delta) {
     final lista = List<Itens>.from(_itens);
-    final idx = lista.indexWhere((i) => i.id == alvo.id);
+    final idx = _indiceAlvo(lista, alvo);
     if (idx == -1) return;
-    final passo = (alvo.tipoQuantidade == 'KG' || alvo.tipoQuantidade == 'L') ? (delta > 0 ? 0.5 : -0.5) : delta;
-    final novaQtd = (alvo.quantidade + passo).clamp(0, double.infinity).toDouble();
+    final atual = lista[idx];
+    final passo = (atual.tipoQuantidade == 'KG' || atual.tipoQuantidade == 'L') ? (delta > 0 ? 0.5 : -0.5) : delta;
+    final novaQtd = (atual.quantidade + passo).clamp(0, double.infinity).toDouble();
     setState(() {
-      lista[idx] = alvo.copyWith(quantidade: novaQtd);
+      lista[idx] = atual.copyWith(quantidade: novaQtd);
       _itens = lista;
     });
     _salvarTudo();
   }
 
   void _removerItem(Itens alvo) {
-    setState(() => _itens = List<Itens>.from(_itens)..removeWhere((i) => i.id == alvo.id));
+    final lista = List<Itens>.from(_itens);
+    final idx = _indiceAlvo(lista, alvo);
+    if (idx == -1) return;
+    setState(() {
+      lista.removeAt(idx);
+      _itens = lista;
+    });
     _salvarTudo();
   }
 
@@ -292,7 +313,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     final chNova = chaveCategoria(novaCategoria);
     _registrarRotulo(_listaAtiva, novaCategoria);
     final lista = List<Itens>.from(_itens);
-    final idx = lista.indexWhere((i) => i.id == alvo.id);
+    final idx = _indiceAlvo(lista, alvo);
     if (idx == -1) return;
     setState(() {
       lista[idx] = lista[idx].copyWith(categoria: chNova);
@@ -304,10 +325,13 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   void _reordenarItem(Itens arrastado, Itens? alvo, String categoriaDestino) {
     final chDest = chaveCategoria(categoriaDestino);
     _registrarRotulo(_listaAtiva, categoriaDestino);
-    final outros = _itens.where((i) => i.id != arrastado.id && chaveCategoria(i.categoria) != chDest).toList();
-    final daCat = _itens.where((i) => i.id != arrastado.id && chaveCategoria(i.categoria) == chDest).toList();
-    final movido = arrastado.copyWith(categoria: chDest);
-    final idxAlvo = alvo == null ? daCat.length : daCat.indexWhere((i) => i.id == alvo.id);
+    final lista = List<Itens>.from(_itens);
+    final fromIdx = _indiceAlvo(lista, arrastado);
+    if (fromIdx == -1) return;
+    final movido = lista.removeAt(fromIdx).copyWith(categoria: chDest);
+    final outros = lista.where((i) => chaveCategoria(i.categoria) != chDest).toList();
+    final daCat = lista.where((i) => chaveCategoria(i.categoria) == chDest).toList();
+    final idxAlvo = alvo == null ? daCat.length : _indiceAlvo(daCat, alvo);
     daCat.insert(idxAlvo < 0 ? daCat.length : idxAlvo, movido);
     setState(() => _itens = [...outros, ...daCat]);
     _salvarTudo();
@@ -315,11 +339,11 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
 
   void _editarItem(Itens alvo, String novoNome, String novoTipo, {double? novaQuantidade}) {
     final lista = List<Itens>.from(_itens);
-    final idx = lista.indexWhere((i) => i.id == alvo.id);
+    final idx = _indiceAlvo(lista, alvo);
     final qtd = (novaQuantidade ?? alvo.quantidade).clamp(0, double.infinity).toDouble();
     setState(() {
       if (idx != -1) {
-        lista[idx] = alvo.copyWith(nome: novoNome, tipoQuantidade: novoTipo, quantidade: qtd);
+        lista[idx] = lista[idx].copyWith(nome: novoNome, tipoQuantidade: novoTipo, quantidade: qtd);
       } else {
         lista.insert(0, alvo.copyWith(nome: novoNome, tipoQuantidade: novoTipo, quantidade: qtd));
       }
