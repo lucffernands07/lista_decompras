@@ -82,6 +82,15 @@
     window.addEventListener('flutter-first-frame', removerSplash);
     setTimeout(removerSplash, 4000);
   </script>
+  <script>
+    window.vibrarLista = function (ms) {
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(ms || 12);
+        }
+      } catch (_) {}
+    };
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
