@@ -18,7 +18,7 @@ class MenuListas extends StatefulWidget {
   final void Function(String categoriaAntiga, String categoriaNova) aoRenomearCategoria;
   final void Function(Itens item, String novaCategoria) aoMoverItemCategoria;
   final void Function(Itens arrastado, Itens? alvo, String categoriaDestino)? aoReordenarItem;
-  final void Function(Itens item, String novoNome, String novoTipoQuantidade) aoEditarItem;
+  final void Function(Itens item, String novoNome, String novoTipoQuantidade, {double? novaQuantidade}) aoEditarItem;
 
   const MenuListas({
     super.key,
@@ -80,13 +80,7 @@ class _MenuListasState extends State<MenuListas> {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _r, width: 1.5)),
       );
 
-  Widget _proxy(Widget child, int _, Animation<double> __) => Material(
-        elevation: 6,
-        shadowColor: Colors.black26,
-        borderRadius: BorderRadius.circular(12),
-        color: _w,
-        child: child,
-      );
+  Widget _proxy(Widget child, int _, Animation<double> __) => Material(elevation: 6, shadowColor: Colors.black26, borderRadius: BorderRadius.circular(12), color: _w, child: child);
 
   void _add() {
     final n = _nome(_ctrlItem.text);
@@ -103,15 +97,18 @@ class _MenuListasState extends State<MenuListas> {
     _ctrlItem.clear();
   }
 
-  Widget _card(Itens i) => CardItemLista(
-        item: i, corFundo: _g, corTextoSecundario: _t, corDestaque: _r,
-        aoDiminuir: () => widget.aoAlterarQuantidade(i, -1),
-        aoAumentar: () => widget.aoAlterarQuantidade(i, 1),
-        aoRemover: () => widget.aoRemoverItem(i),
-        aoEditar: () async {
-          final res = await mostrarDialogoEditarItem(context, i, widget.tiposQuantidade);
-          if (res != null && _nome(res.$1).isNotEmpty) widget.aoEditarItem(i, _nome(res.$1), res.$2);
-        },
+  Widget _card(Itens i) => IconTheme.merge(
+        data: const IconThemeData(size: 26),
+        child: CardItemLista(
+          item: i, corFundo: _g, corTextoSecundario: _t, corDestaque: _r,
+          aoDiminuir: () => widget.aoAlterarQuantidade(i, -1),
+          aoAumentar: () => widget.aoAlterarQuantidade(i, 1),
+          aoRemover: () => widget.aoRemoverItem(i),
+          aoEditar: () async {
+            final res = await mostrarDialogoEditarItem(context, i, widget.tiposQuantidade);
+            if (res != null && _nome(res.$1).isNotEmpty) widget.aoEditarItem(i, _nome(res.$1), res.$2, novaQuantidade: res.$3);
+          },
+        ),
       );
 
   Widget _bloco(int idx, String k, List<Itens> lista) {
@@ -131,14 +128,10 @@ class _MenuListasState extends State<MenuListas> {
               final nk = _ch(raw);
               if (nk == k && tit == raw.trim().toUpperCase()) return;
               final e = _exp.remove(k) ?? false, pos = _ordem.indexOf(k);
-              setState(() {
-                _exp[nk] = e;
-                if (pos != -1) _ordem[pos] = nk;
-              });
+              setState(() { _exp[nk] = e; if (pos != -1) _ordem[pos] = nk; });
               widget.aoRenomearCategoria(k, raw);
             },
-            visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            icon: const Icon(Icons.edit, size: 17, color: _t),
+            visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 32), icon: const Icon(Icons.edit, size: 17, color: _t),
           ),
           IconButton(
             onPressed: alt, visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -148,27 +141,15 @@ class _MenuListasState extends State<MenuListas> {
       ),
       if (aberto)
         ReorderableListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          buildDefaultDragHandles: false,
-          itemCount: lista.length,
-          proxyDecorator: _proxy,
-          onReorderStart: (_) => HapticFeedback.mediumImpact(),
+          shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), buildDefaultDragHandles: false,
+          itemCount: lista.length, proxyDecorator: _proxy, onReorderStart: (_) => HapticFeedback.mediumImpact(),
           onReorder: (oldI, newI) {
             if (newI > oldI) newI -= 1;
             final itensCat = List<Itens>.from(lista);
             final movido = itensCat.removeAt(oldI);
-            final alvo = newI < itensCat.length ? itensCat[newI] : null;
-            widget.aoReordenarItem?.call(movido, alvo, tit);
+            widget.aoReordenarItem?.call(movido, newI < itensCat.length ? itensCat[newI] : null, tit);
           },
-          itemBuilder: (_, i) {
-            final item = lista[i];
-            return Padding(
-              key: ValueKey('item_${item.id}'),
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ReorderableDelayedDragStartListener(index: i, child: _card(item)),
-            );
-          },
+          itemBuilder: (_, i) => Padding(key: ValueKey('item_${lista[i].id}'), padding: const EdgeInsets.only(bottom: 8), child: ReorderableDelayedDragStartListener(index: i, child: _card(lista[i]))),
         ),
       const Divider(height: 1, color: _b),
     ]);
@@ -177,16 +158,9 @@ class _MenuListasState extends State<MenuListas> {
   @override
   Widget build(BuildContext context) {
     final grupos = <String, List<Itens>>{};
-    for (final i in widget.itens) {
-      final k = _ch(i.categoria);
-      grupos.putIfAbsent(k, () => []).add(i);
-      _exp[k] ??= false;
-    }
+    for (final i in widget.itens) { final k = _ch(i.categoria); grupos.putIfAbsent(k, () => []).add(i); _exp[k] ??= false; }
     _ordem.removeWhere((c) => !grupos.containsKey(c));
-    for (final c in [...widget.ordemCategoriasSalva, ...grupos.keys]) {
-      final k = _ch(c);
-      if (grupos.containsKey(k) && !_ordem.contains(k)) _ordem.add(k);
-    }
+    for (final c in [...widget.ordemCategoriasSalva, ...grupos.keys]) { final k = _ch(c); if (grupos.containsKey(k) && !_ordem.contains(k)) _ordem.add(k); }
     final vistas = <String>{};
     final cats = [for (final c in [..._ordem, ...widget.itens.map((e) => e.categoria)]) if (vistas.add(_ch(c))) _rot(c)];
     final tipo = widget.tiposQuantidade.contains(widget.tipoSelecionado) ? widget.tipoSelecionado : widget.tiposQuantidade.first;
@@ -199,10 +173,7 @@ class _MenuListasState extends State<MenuListas> {
             Expanded(child: TextField(controller: _ctrlItem, focusNode: _focoItem, textInputAction: TextInputAction.done, onSubmitted: (_) => _add(), decoration: _dec('Itens', h: 'Digite ou dite um item...'))),
             const SizedBox(width: 6),
             IconButton.outlined(
-              onPressed: () {
-                FocusScope.of(context).requestFocus(_focoItem);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Campo itens focado — use o microfone do teclado.'), duration: Duration(seconds: 2)));
-              },
+              onPressed: () { FocusScope.of(context).requestFocus(_focoItem); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Campo itens focado — use o microfone do teclado.'), duration: Duration(seconds: 2))); },
               style: IconButton.styleFrom(side: const BorderSide(color: _b), backgroundColor: _g, foregroundColor: _r, minimumSize: const Size(42, 42), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
               icon: const Icon(Icons.mic, size: 20),
             ),
@@ -215,36 +186,16 @@ class _MenuListasState extends State<MenuListas> {
           ]),
           if (_hist.isNotEmpty) ...[
             const SizedBox(height: 6),
-            SizedBox(
-              height: 30,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal, itemCount: _hist.length, separatorBuilder: (_, __) => const SizedBox(width: 6),
-                itemBuilder: (_, i) => ActionChip(
-                  label: Text(_hist[i], style: const TextStyle(fontSize: 11, color: _t)), backgroundColor: _g, side: const BorderSide(color: _b), visualDensity: VisualDensity.compact,
-                  onPressed: () => _ctrlItem.value = TextEditingValue(text: _hist[i], selection: TextSelection.collapsed(offset: _hist[i].length)),
-                ),
-              ),
-            ),
+            SizedBox(height: 30, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _hist.length, separatorBuilder: (_, __) => const SizedBox(width: 6), itemBuilder: (_, i) => ActionChip(label: Text(_hist[i], style: const TextStyle(fontSize: 11, color: _t)), backgroundColor: _g, side: const BorderSide(color: _b), visualDensity: VisualDensity.compact, onPressed: () => _ctrlItem.value = TextEditingValue(text: _hist[i], selection: TextSelection.collapsed(offset: _hist[i].length))))),
           ],
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
               child: Autocomplete<String>(
-                optionsBuilder: (v) {
-                  final b = _ch(v.text);
-                  if (v.text.trim().isEmpty) return cats;
-                  return [...cats.where((c) => _ch(c).startsWith(b)), ...cats.where((c) => !_ch(c).startsWith(b) && _ch(c).contains(b))];
-                },
+                optionsBuilder: (v) { final b = _ch(v.text); if (v.text.trim().isEmpty) return cats; return [...cats.where((c) => _ch(c).startsWith(b)), ...cats.where((c) => !_ch(c).startsWith(b) && _ch(c).contains(b))]; },
                 onSelected: (s) => _ctrlCat?.value = TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length)),
-                fieldViewBuilder: (_, ctrl, focus, onSub) {
-                  _ctrlCat = ctrl;
-                  return TextField(controller: ctrl, focusNode: focus, textCapitalization: TextCapitalization.characters, decoration: _dec('Categoria', h: 'GERAL'), onSubmitted: (_) => onSub());
-                },
-                optionsViewBuilder: (_, onSel, opts) => Align(
-                  alignment: Alignment.topLeft,
-                  child: Material(elevation: 4, borderRadius: BorderRadius.circular(10), color: _w, child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 200, maxWidth: 280), child: ListView(padding: EdgeInsets.zero, shrinkWrap: true, children: [for (final o in opts) ListTile(dense: true, title: Text(o, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)), onTap: () => onSel(o))]))),
-                ),
-              ),
+                fieldViewBuilder: (_, ctrl, focus, onSub) { _ctrlCat = ctrl; return TextField(controller: ctrl, focusNode: focus, textCapitalization: TextCapitalization.characters, decoration: _dec('Categoria', h: 'GERAL'), onSubmitted: (_) => onSub()); },
+                optionsViewBuilder: (_, onSel, opts) => Align(alignment: Alignment.topLeft, child: Material(elevation: 4, borderRadius: BorderRadius.circular(10), color: _w, child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 200, maxWidth: 280), child: ListView(padding: EdgeInsets.zero, shrinkWrap: true, children: [for (final o in opts) ListTile(dense: true, title: Text(o, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)), onTap: () => onSel(o))]))))),
             ),
             const SizedBox(width: 6),
             SizedBox(width: 96, child: DropdownButtonFormField<String>(isExpanded: true, value: tipo, decoration: _dec('Tipo'), items: [for (final t in widget.tiposQuantidade) DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)))], onChanged: (v) => v != null ? widget.aoMudarTipo(v) : null)),
@@ -263,17 +214,9 @@ class _MenuListasState extends State<MenuListas> {
         child: _ordem.isEmpty
             ? const Center(child: Text('Nenhum item na lista.\nAdicione pelo campo itens.', textAlign: TextAlign.center, style: TextStyle(color: _t)))
             : ReorderableListView.builder(
-                scrollController: _scroll,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), buildDefaultDragHandles: false, itemCount: _ordem.length,
-                proxyDecorator: _proxy,
-                onReorderStart: (_) => HapticFeedback.mediumImpact(),
-                onReorder: (oldI, newI) {
-                  setState(() {
-                    if (newI > oldI) newI -= 1;
-                    _ordem.insert(newI, _ordem.removeAt(oldI));
-                  });
-                  widget.aoReordenarCategorias?.call(List<String>.from(_ordem));
-                },
+                scrollController: _scroll, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), buildDefaultDragHandles: false,
+                itemCount: _ordem.length, proxyDecorator: _proxy, onReorderStart: (_) => HapticFeedback.mediumImpact(),
+                onReorder: (oldI, newI) { setState(() { if (newI > oldI) newI -= 1; _ordem.insert(newI, _ordem.removeAt(oldI)); }); widget.aoReordenarCategorias?.call(List<String>.from(_ordem)); },
                 itemBuilder: (_, i) => _bloco(i, _ordem[i], grupos[_ordem[i]]!),
               ),
       ),
