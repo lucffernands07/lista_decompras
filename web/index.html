@@ -69,6 +69,43 @@
     <span>Lista de Compras</span>
     <div class="anel-carregamento"></div>
   </div>
+  <!-- Eruda -->
+  <script>
+    function configurarEruda() {
+      var params = new URLSearchParams(window.location.search);
+      var eruda = true;
+
+      if (params.has('eruda')) {
+        eruda = params.get('eruda') === 'true';
+        try {
+          localStorage.setItem('eruda_enabled', eruda ? 'true' : 'false');
+        } catch (_) {}
+      } else {
+        try {
+          eruda = localStorage.getItem('eruda_enabled') === 'true';
+        } catch (_) {}
+      }
+
+      if (!eruda) {
+        return 'eruda desabilitado';
+      }
+
+      if (!window.eruda) {
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/eruda';
+        s.onload = function () {
+          if (window.eruda) window.eruda.init();
+        };
+        document.head.appendChild(s);
+      } else if (window.eruda.init) {
+        window.eruda.init();
+      }
+
+      return 'eruda habilitado';
+    }
+
+    window.estadoEruda = configurarEruda();
+  </script>
   <script>
     function removerSplash() {
       var splash = document.getElementById('splash-carregamento');
