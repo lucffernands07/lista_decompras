@@ -69,43 +69,53 @@
     <span>Lista de Compras</span>
     <div class="anel-carregamento"></div>
   </div>
-  <!-- Eruda -->
+
+  <!-- Eruda: mude ERUDA_ATIVO para false quando quiser desligar -->
   <script>
-    function configurarEruda() {
+    (function () {
+      var ERUDA_ATIVO = true;
       var params = new URLSearchParams(window.location.search);
-      var eruda = true;
-
       if (params.has('eruda')) {
-        eruda = params.get('eruda') === 'true';
+        ERUDA_ATIVO = params.get('eruda') === 'true';
+      }
+
+      if (!ERUDA_ATIVO) {
+        window.estadoEruda = 'eruda desabilitado';
+        return;
+      }
+
+      function iniciarEruda() {
+        if (!window.eruda) return;
         try {
-          localStorage.setItem('eruda_enabled', eruda ? 'true' : 'false');
+          window.eruda.init({
+            tool: ['console', 'network', 'elements']
+          });
+          var root = document.querySelector('#eruda');
+          if (root && root.shadowRoot) {
+            var style = document.createElement('style');
+            style.textContent = '.eruda-entry-btn{z-index:2147483647!important;}';
+            root.shadowRoot.appendChild(style);
+          }
         } catch (_) {}
-      } else {
-        try {
-          eruda = localStorage.getItem('eruda_enabled') === 'true';
-        } catch (_) {}
       }
 
-      if (!eruda) {
-        return 'eruda desabilitado';
+      if (window.eruda) {
+        iniciarEruda();
+        window.estadoEruda = 'eruda habilitado';
+        return;
       }
 
-      if (!window.eruda) {
-        var s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/eruda';
-        s.onload = function () {
-          if (window.eruda) window.eruda.init();
-        };
-        document.head.appendChild(s);
-      } else if (window.eruda.init) {
-        window.eruda.init();
-      }
-
-      return 'eruda habilitado';
-    }
-
-    window.estadoEruda = configurarEruda();
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/eruda';
+      s.onload = iniciarEruda;
+      s.onerror = function () {
+        window.estadoEruda = 'eruda erro cdn';
+      };
+      document.head.appendChild(s);
+      window.estadoEruda = 'eruda habilitado';
+    })();
   </script>
+
   <script>
     function removerSplash() {
       var splash = document.getElementById('splash-carregamento');
