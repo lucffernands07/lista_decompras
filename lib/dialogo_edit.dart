@@ -1,103 +1,59 @@
 import 'package:flutter/material.dart';
 import 'itens.dart';
 
-Future<String?> mostrarDialogoEditarCategoria(
-  BuildContext context,
-  String categoriaAtual,
-) async {
+Future<String?> mostrarDialogoEditarCategoria(BuildContext context, String categoriaAtual) async {
   final controlador = TextEditingController(text: categoriaAtual);
   final novoNome = await showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (ctx) => AlertDialog(
       title: const Text('Editar categoria'),
-      content: TextField(
-        controller: controlador,
-        autofocus: true,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (val) => Navigator.of(context).pop(val.trim()),
-        decoration: const InputDecoration(
-          labelText: 'Nome da categoria',
-        ),
-      ),
+      content: TextField(controller: controlador, autofocus: true, textInputAction: TextInputAction.done, onSubmitted: (v) => Navigator.pop(ctx, v.trim()), decoration: const InputDecoration(labelText: 'Nome da categoria')),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(controlador.text.trim()),
-          child: const Text('Salvar'),
-        ),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controlador.text.trim()), child: const Text('Salvar')),
       ],
     ),
   );
   controlador.dispose();
-
-  if (novoNome == null || novoNome.isEmpty || novoNome == categoriaAtual) {
-    return null;
-  }
+  if (novoNome == null || novoNome.isEmpty || novoNome == categoriaAtual) return null;
   return novoNome;
 }
 
-Future<(String, String)?> mostrarDialogoEditarItem(
-  BuildContext context,
-  Itens item,
-  List<String> tiposQuantidade,
-) async {
-  final controladorNome = TextEditingController(text: item.nome);
-  final opcoesTipo = tiposQuantidade.contains(item.tipoQuantidade)
-      ? tiposQuantidade
-      : [item.tipoQuantidade, ...tiposQuantidade];
-  String tipoEscolhido = item.tipoQuantidade;
+Future<(String, String, double)?> mostrarDialogoEditarItem(BuildContext context, Itens item, List<String> tiposQuantidade) async {
+  final nomeCtrl = TextEditingController(text: item.nome);
+  final qtdTexto = item.quantidade % 1 == 0 ? item.quantidade.toInt().toString() : item.quantidade.toString().replaceAll('.', ',');
+  final qtdCtrl = TextEditingController(text: qtdTexto);
+  final opcoesTipo = tiposQuantidade.contains(item.tipoQuantidade) ? tiposQuantidade : [item.tipoQuantidade, ...tiposQuantidade];
+  var tipoEscolhido = item.tipoQuantidade;
 
-  final resultado = await showDialog<(String, String)>(
+  final resultado = await showDialog<(String, String, double)>(
     context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setDialogState) => AlertDialog(
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
         title: const Text('Editar item'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controladorNome,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(
-                labelText: 'Nome do item',
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              value: tipoEscolhido,
-              decoration: const InputDecoration(
-                labelText: 'Tipo de quantidade',
-              ),
-              items: opcoesTipo
-                  .map(
-                    (tipo) => DropdownMenuItem(
-                      value: tipo,
-                      child: Text(tipo),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (valor) {
-                if (valor != null) {
-                  setDialogState(() => tipoEscolhido = valor);
-                }
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: nomeCtrl, autofocus: true, textInputAction: TextInputAction.next, decoration: const InputDecoration(labelText: 'Nome do item')),
+          const SizedBox(height: 12),
+          TextField(controller: qtdCtrl, textInputAction: TextInputAction.done, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Editar quantidade')),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: tipoEscolhido,
+            decoration: const InputDecoration(labelText: 'Tipo de quantidade'),
+            items: [for (final tipo in opcoesTipo) DropdownMenuItem(value: tipo, child: Text(tipo))],
+            onChanged: (valor) {
+              if (valor != null) setDialogState(() => tipoEscolhido = valor);
+            },
           ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
           FilledButton(
             onPressed: () {
-              final nomeLimpo = controladorNome.text.trim();
+              final nomeLimpo = nomeCtrl.text.trim();
               if (nomeLimpo.isEmpty) return;
-              Navigator.of(context).pop((nomeLimpo, tipoEscolhido));
+              final qtdParse = double.tryParse(qtdCtrl.text.replaceAll(',', '.').trim());
+              final qtdFinal = (qtdParse ?? item.quantidade).clamp(0, double.infinity).toDouble();
+              Navigator.pop(ctx, (nomeLimpo, tipoEscolhido, qtdFinal));
             },
             child: const Text('Salvar'),
           ),
@@ -105,6 +61,7 @@ Future<(String, String)?> mostrarDialogoEditarItem(
       ),
     ),
   );
-  controladorNome.dispose();
+  nomeCtrl.dispose();
+  qtdCtrl.dispose();
   return resultado;
 }
