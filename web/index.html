@@ -69,19 +69,19 @@
     <span>Lista de Compras</span>
     <div class="anel-carregamento"></div>
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
-  <!--
+  <!-- Eruda desativado -->
+  <!-- <script src="https://cdn.jsdelivr.net/npm/eruda"></script> -->
   <script>
-    eruda.init();
-    window.addEventListener('flutter-first-frame', function () {
+    function removerSplash() {
       var splash = document.getElementById('splash-carregamento');
-      if (splash) {
-        splash.style.opacity = '0';
-        setTimeout(function () { splash.remove(); }, 200);
-      }
-    });
+      if (!splash || splash.dataset.fechando) return;
+      splash.dataset.fechando = '1';
+      splash.style.opacity = '0';
+      setTimeout(function () { splash.remove(); }, 200);
+    }
+    window.addEventListener('flutter-first-frame', removerSplash);
+    setTimeout(removerSplash, 4000);
   </script>
-  -->
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
