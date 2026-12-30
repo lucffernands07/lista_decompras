@@ -69,8 +69,6 @@
     <span>Lista de Compras</span>
     <div class="anel-carregamento"></div>
   </div>
-  <!-- Eruda desativado -->
-  <!-- <script src="https://cdn.jsdelivr.net/npm/eruda"></script> -->
   <script>
     function removerSplash() {
       var splash = document.getElementById('splash-carregamento');
@@ -81,8 +79,7 @@
     }
     window.addEventListener('flutter-first-frame', removerSplash);
     setTimeout(removerSplash, 4000);
-  </script>
-  <script>
+
     window.vibrarLista = function (ms) {
       try {
         if (navigator && typeof navigator.vibrate === 'function') {
