@@ -37,16 +37,17 @@ class Itens {
 
   factory Itens.fromMap(Map<String, dynamic> map) {
     final rawId = map['id']?.toString().trim() ?? '';
-    final nome = map['nome']?.toString() ?? '';
-    final categoria = map['categoria']?.toString() ?? 'Geral';
+    final nome = map['nome']?.toString().trim() ?? '';
+    final categoria = map['categoria']?.toString().trim() ?? 'GERAL';
+    final tipo = map['tipoQuantidade']?.toString().trim() ?? 'UN';
     final idSeguro = rawId.isNotEmpty
         ? rawId
-        : 'item_${categoria.hashCode}_${nome.hashCode}_${map.hashCode}';
+        : 'item_${categoria.toUpperCase()}_${nome.toLowerCase()}_$tipo';
     return Itens(
       id: idSeguro,
       nome: nome,
       categoria: categoria,
-      tipoQuantidade: map['tipoQuantidade']?.toString() ?? 'UN',
+      tipoQuantidade: tipo,
       quantidade: (map['quantidade'] as num?)?.toDouble() ?? 1,
     );
   }
