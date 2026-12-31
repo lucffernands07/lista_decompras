@@ -72,12 +72,6 @@ class _MenuListasState extends State<MenuListas> {
     return p.length > 1 ? p.map((e) => e.isEmpty ? e : '${e[0].toUpperCase()}${e.substring(1)}').join(' ') : s.toLowerCase();
   }
 
-  void _hapticoSeguro(VoidCallback fn) {
-    try {
-      fn();
-    } catch (_) {}
-  }
-
   InputDecoration _dec(String l, {String? h}) => InputDecoration(
         labelText: l,
         hintText: h,
@@ -118,11 +112,11 @@ class _MenuListasState extends State<MenuListas> {
           corDestaque: _r,
           aoDiminuir: () {
             widget.aoAlterarQuantidade(i, -1);
-            _hapticoSeguro(Hapticos.quantidadeItem);
+            Hapticos.quantidadeItem();
           },
           aoAumentar: () {
             widget.aoAlterarQuantidade(i, 1);
-            _hapticoSeguro(Hapticos.quantidadeItem);
+            Hapticos.quantidadeItem();
           },
           aoRemover: () => widget.aoRemoverItem(i),
           aoEditar: () async {
@@ -176,7 +170,7 @@ class _MenuListasState extends State<MenuListas> {
           buildDefaultDragHandles: false,
           itemCount: lista.length,
           proxyDecorator: _proxy,
-          onReorderStart: (_) => _hapticoSeguro(Hapticos.liberarArraste),
+          onReorderStart: (_) => Hapticos.liberarArraste(),
           onReorder: (oldI, newI) {
             if (newI > oldI) newI -= 1;
             final itensCat = List<Itens>.from(lista);
@@ -228,3 +222,82 @@ class _MenuListasState extends State<MenuListas> {
             ),
             const SizedBox(width: 6),
             FilledButton(
+              onPressed: _add,
+              style: FilledButton.styleFrom(backgroundColor: _r, foregroundColor: _w, minimumSize: const Size(42, 42), padding: const EdgeInsets.symmetric(horizontal: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              child: const Icon(Icons.add, size: 20),
+            ),
+          ]),
+          if (_hist.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 30,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _hist.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (_, i) => ActionChip(
+                  label: Text(_hist[i], style: const TextStyle(fontSize: 11, color: _t)),
+                  backgroundColor: _g,
+                  side: const BorderSide(color: _b),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _ctrlItem.value = TextEditingValue(text: _hist[i], selection: TextSelection.collapsed(offset: _hist[i].length)),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: Autocomplete<String>(
+                optionsBuilder: (v) {
+                  final b = _ch(v.text);
+                  if (v.text.trim().isEmpty) return cats;
+                  return [...cats.where((c) => _ch(c).startsWith(b)), ...cats.where((c) => !_ch(c).startsWith(b) && _ch(c).contains(b))];
+                },
+                onSelected: (s) => _ctrlCat?.value = TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length)),
+                fieldViewBuilder: (_, ctrl, focus, onSub) {
+                  _ctrlCat = ctrl;
+                  return TextField(controller: ctrl, focusNode: focus, textCapitalization: TextCapitalization.characters, decoration: _dec('Categoria', h: 'GERAL'), onSubmitted: (_) => onSub());
+                },
+                optionsViewBuilder: (_, onSel, opts) => Align(
+                  alignment: Alignment.topLeft,
+                  child: Material(elevation: 4, borderRadius: BorderRadius.circular(10), color: _w, child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 200, maxWidth: 280), child: ListView(padding: EdgeInsets.zero, shrinkWrap: true, children: [for (final o in opts) ListTile(dense: true, title: Text(o, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)), onTap: () => onSel(o))]))),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(width: 96, child: DropdownButtonFormField<String>(isExpanded: true, value: tipo, decoration: _dec('Tipo'), items: [for (final t in widget.tiposQuantidade) DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)))], onChanged: (v) => v != null ? widget.aoMudarTipo(v) : null)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            for (final (rot, ic, cor, e) in [('Ocultar todos', Icons.unfold_less, _t, false), ('Expandir todos', Icons.unfold_more, _r, true)]) ...[
+              if (e) const SizedBox(width: 8),
+              Expanded(child: OutlinedButton.icon(onPressed: () => setState(() { for (final c in _ordem) _exp[c] = e; }), style: OutlinedButton.styleFrom(foregroundColor: cor, backgroundColor: _g, side: const BorderSide(color: _b), padding: const EdgeInsets.symmetric(vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(ic, size: 18), label: Text(rot, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)))),
+            ],
+          ]),
+        ]),
+      ),
+      const Divider(height: 1, color: _b),
+      Expanded(
+        child: _ordem.isEmpty
+            ? const Center(child: Text('Nenhum item na lista.\nAdicione pelo campo itens.', textAlign: TextAlign.center, style: TextStyle(color: _t)))
+            : ReorderableListView.builder(
+                scrollController: _scroll,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                buildDefaultDragHandles: false,
+                itemCount: _ordem.length,
+                proxyDecorator: _proxy,
+                onReorderStart: (_) => Hapticos.liberarArraste(),
+                onReorder: (oldI, newI) {
+                  setState(() {
+                    if (newI > oldI) newI -= 1;
+                    _ordem.insert(newI, _ordem.removeAt(oldI));
+                  });
+                  widget.aoReordenarCategorias?.call(List<String>.from(_ordem));
+                },
+                itemBuilder: (_, i) => _bloco(i, _ordem[i], grupos[_ordem[i]]!),
+              ),
+      ),
+    ]);
+  }
+}
