@@ -468,7 +468,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         },
         aoImportarJson: _importarJson,
         aoRenomearCategoria: _renomearCategoria,
-        aoEditarItem: (item, nome, tipo) => _editarItem(item, nome, tipo),
+        aoEditarItem: (item, nome, tipo, {novaQuantidade}) => _editarItem(item, nome, tipo, novaQuantidade: novaQuantidade),
         aoRemoverItem: _removerItem,
         aoLogoff: _sairContaGoogle,
       ),
